@@ -18,16 +18,17 @@
 | Google Play Console 개발자 계정 | 🔄 등록 완료, 승인 대기 |
 | AdMob 계정 + 실제 광고 ID | ⬜ 미완 (현재 테스트 ID — 교체 전 수익 0) |
 | 업로드 키스토어 + 스토어 등록 | ⬜ 미완 |
+| iOS 도그푸딩용 미서명 IPA (사이드로드) | ✅ 완료 — CI 빌드 검증(13.2MB, arm64) · [설치 가이드](docs/06-ios-sideload.md) |
 
 ---
 
-## Phase 1 — 로컬 검증 (약 30분)
+## Phase 1 — 로컬 검증 ✅ 완료 (2026-07-21, 실기기 debug APK)
 
-- [ ] 실기기/에뮬레이터에서 `flutter run` (`frontend/mobile`)
-- [ ] 첫 실행: 이름 입력(프로필) → 홈 진입 확인
-- [ ] 기능 QA: 거래 등록 → 홈 요약/최근 거래 반영 → 관계 집계(상대방별 잔액) → 분석(월별/카테고리)
-- [ ] 광고 QA: 홈 하단 **테스트 배너** 노출, 거래 저장 3회째에 전면 광고 (전부 "Test Ad" 라벨이어야 정상)
-- [ ] 앱 재시작 후 데이터 유지 확인 (SQLite 영속성)
+- [x] 실기기 설치 (debug APK — 테스트 광고 버전)
+- [x] 첫 실행: 이름 입력(프로필) → 홈 진입 확인
+- [x] 기능 QA: 거래 등록 → 홈 반영 → 관계 집계 → 분석
+- [x] 광고 QA: 테스트 배너 + 전면 광고
+- [x] 앱 재시작 후 데이터 유지 확인
 
 ## Phase 2 — 계정 준비
 
@@ -45,27 +46,36 @@
 - [ ] 스토어 등록정보의 웹사이트 항목에 `https://leeeo.github.io/sangsang/` 입력 (크롤러가 루트 도메인 추출)
 - [ ] ⚠️ **절대 자기 광고 클릭 금지** (계정 영구 정지 사유) — 실ID 적용된 새 빌드부터 실제 광고 노출됨
 
-## Phase 4 — 서명 키 준비 (약 30분) → [docs/03](docs/03-android-release.md)
+## Phase 4 — 서명 키 준비 ✅ 완료 (2026-07-21)
 
-- [ ] `keytool`로 업로드 키스토어 생성 + **안전한 곳에 백업** (분실 = 업데이트 영구 불가)
-- [ ] `android/key.properties.example` → `key.properties` 복사 후 값 입력
+- [x] `keytool`로 업로드 키스토어 생성
+- [x] `key.properties` 작성 (gitignore 확인됨)
+- [ ] ⚠️ **키스토어(.jks)+비밀번호 백업** — 아직 안 했다면 지금 (클라우드/USB 등 2곳 이상)
 
-## Phase 5 — 릴리스 빌드
+## Phase 5 — 릴리스 빌드 ✅ 완료 (2026-07-21)
 
-- [ ] 로컬: `flutter build appbundle --release` → AAB 확인
-  - 로컬 모드가 기본이라 **`--dart-define` 불필요** (API_URL/GOOGLE_CLIENT_ID는 서버 모드 전용)
+- [x] `flutter build appbundle --release` → **app-release.aab 52.2MB, 업로드 키 서명 확인**
 - [ ] (선택) CI: GitHub Secrets 4개(`KEYSTORE_BASE64` 등) 등록 → 태그 `v1.0.0` push → 서명 AAB 아티팩트
 
-## Phase 6 — Play Console 제출 (반나절 + 심사 수일)
+## Phase 6 — Play Console 제출 ✅ 심사 제출 완료 (2026-07-21)
 
-- [ ] (계정 승인 후) 앱 생성 → 설정 마법사
-- [ ] **데이터 안전 양식**: 광고 있음 / 광고 ID 수집=예(제3자 Google AdMob) / 앱 데이터는 기기 저장·서버 수집 없음
-- [ ] 개인정보처리방침 URL: `https://leeeo.github.io/sangsang/privacy.html`
-- [ ] 콘텐츠 등급, 타겟 연령(14세+ 권장)
-- [ ] 스토어 등록정보: 설명 / 아이콘 512px / 그래픽 1024x500 / 스크린샷 2장+
-- [ ] 내부 테스트 트랙 업로드 → 실기기 설치 → 기록/광고 동작 확인
-- [ ] ⚠️ 신규 개인 계정 비공개 테스트 요건(테스터 수/기간) 해당 여부 확인
-- [ ] 프로덕션 제출 → 심사 통과 → **index.html의 Play 스토어 링크 TODO 교체**
+- [x] 앱 생성 (`상부상조 - 경조사비 관리`, 한국어, 무료)
+- [x] 개인정보처리방침 URL / 앱 액세스 / 광고 포함=예 / 광고 ID 사용=예
+- [x] 콘텐츠 등급(전체이용가) / 타겟층(18+) / 데이터 안전(기기ID·광고만 수집)
+- [x] 스토어 등록정보: 설명 + 아이콘 512 + 피처 그래픽 + 스크린샷 4장 (`store_assets/`)
+- [x] 비공개 테스트(알파) 트랙에 AAB 업로드 + 테스터 목록 + 국가(대한민국)
+- [x] **변경사항 전송 → 구글 심사 중** (첫 제출 보통 1~7일)
+
+## Phase 6.5 — 심사 통과 후 (다음 할 일)
+
+- [ ] **Android 개발자 인증 — 패키지 등록 확인**: Play Console 홈 > Android 개발자 인증 페이지에서 `com.sangbusangjo.mobile` 이 **"등록됨"** 인지 확인 (Play 앱 서명 사용 → 자동 등록됨. 마감 2026-09-30). Play 외부 배포 안 하므로 "추가 키" 항목은 무시.
+- [ ] Play 자동 업로드 파이프라인 활성화 (선택) → [docs/05](docs/05-play-auto-upload.md) (서비스 계정 + PLAY_SERVICE_ACCOUNT_JSON 시크릿)
+- [ ] 테스터 참여 링크로 본인 폰 설치 확인 (⚠️ 실광고 버전 — 절대 클릭 금지)
+- [ ] AdMob 콘솔에서 앱을 스토어 등록정보와 연결 (심사 통과 후 가능)
+- [ ] AdMob **GDPR 메시지 게시** 확인 (개인정보보호 및 메시지)
+- [ ] 테스터 모집: 참여 링크 지인 공유 (콘솔 요구 인원 충족, 통상 12명·14일 유지)
+- [ ] 14일 경과 후 **프로덕션 액세스 신청** → 승인 → 프로덕션 출시
+- [ ] 출시 후: index.html Play 스토어 링크 교체 + `website/sitemap` 확인
 
 ## Phase 7 — 출시 후 운영
 
@@ -75,9 +85,26 @@
 
 ---
 
+## iOS — 사이드로드 도그푸딩 (출시 아님)
+
+Play 심사 대기 중 아이폰에서 직접 쓰기 위한 경로. **App Store 출시와는 별개**다.
+
+- [x] [ios-release.yml](.github/workflows/ios-release.yml) — macOS 러너에서 미서명 IPA 빌드 (저장소가 public이라 무료)
+- [x] 롤링 프리릴리즈 `ios-latest` 에 고정 파일명으로 배포 → 인증 없이 받는 영구 URL 확보
+- [x] 빌드 검증: `Payload/Runner.app`, arm64 Mach-O, 번들 ID `com.sangbusangjo.mobile`, 미서명
+- [ ] Sideloadly로 아이폰 설치 → [docs/06](docs/06-ios-sideload.md) (무료 Apple ID: 7일마다 재서명)
+- 코드 수정 후 `frontend/mobile/**` push → 워크플로 자동 실행 → 같은 URL이 최신 빌드로 교체됨
+
+> iOS **정식 출시**에 추가로 필요한 것: Apple Developer Program($99/년), AdMob iOS 앱 등록 + 실제 광고 단위 ID
+> (`ad_config.dart` 의 `_realBannerIos`/`_realInterstitialIos` 와 Info.plist 앱 ID는 현재 테스트 ID),
+> ATT(App Tracking Transparency) 프롬프트 구현(`ads_manager.dart` 에 자리 표시됨) + `NSUserTrackingUsageDescription`.
+
+---
+
 ## 향후 로드맵 (v1.1+)
 
-1. **로컬 백업/내보내기(CSV)** — "앱 삭제 = 데이터 소실" 보완. 우선순위 높음.
+1. ✅ **로컬 백업/복원(JSON) + CSV 내보내기** — 구현 완료(v1.1, 홈 > 백업/복원). "앱 삭제 = 데이터 소실" 리스크 해소.
+   - ⚠️ v1.1을 실제 출시할 때: 스토어 설명·[website FAQ](website/support.html)의 "백업 준비 중" 문구를 "지원함"으로 갱신.
 2. **서버 도입** — 기존 FastAPI 백엔드/관리자 웹은 코드 보존됨.
    - 배포: [docs/01 Railway 가이드](docs/01-backend-deploy-railway.md) 그대로 유효
    - 앱: `--dart-define=APP_MODE=server` 빌드로 기존 로그인/서버 경로 활성화
