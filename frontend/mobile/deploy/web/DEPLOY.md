@@ -10,12 +10,14 @@
 ```sh
 cd frontend/mobile
 flutter build web --release
-tar -C build/web -cf - . | ssh leeeo@100.80.181.92 "rm -rf ~/apps/sangsang-web/html.new && mkdir -p ~/apps/sangsang-web/html.new && tar -x -C ~/apps/sangsang-web/html.new && cd ~/apps/sangsang-web && rm -rf html.old && (mv html html.old || true) && mv html.new html"
-scp deploy/web/compose.yaml deploy/web/nginx.conf leeeo@100.80.181.92:apps/sangsang-web/
-ssh leeeo@100.80.181.92 "cd ~/apps/sangsang-web && docker compose up -d && docker compose restart"
+release=$(git rev-parse --short HEAD)
+bundle=$(sha256sum build/web/main.dart.js | cut -d ' ' -f 1)
+tar -C build/web -cf "sangsang-$release.tar" .
+scp "sangsang-$release.tar" deploy/web/activate.sh "leeeo-vm:apps/sangsang-web/"
+ssh leeeo-vm "cd ~/apps/sangsang-web && bash activate.sh sangsang-$release.tar $bundle"
 ```
 
-롤백은 VM에서 `html.old`를 `html`로 되돌린다.
+정적 파일 업데이트는 운영 Compose/nginx 설정을 바꾸지 않는다. 스크립트는 공유 VM 잠금을 잡고 디스크가 90% 미만인지 확인한 뒤 교체한다. 재시작 후 최대 60초 동안 약 2초 간격으로 VM 내부 루트가 HTTP 200인지 확인한다. 실패 시 이전 판을 자동으로 복원하고 종료한다. 성공 후 공개 주소의 버전 지정 JS 해시와 보안 헤더를 확인한다. 수동 복원은 공유 잠금 아래 `DEPLOY_OK`에 적힌 이전 디렉터리를 `html`로 되돌리고 `web`을 재시작한다.
 
 캐시: `nginx.conf`는 정적 파일에 7일 캐시를 주고 Cloudflare가 그대로 엣지에 든다. `main.dart.js`는 이름이 고정이라 `web/flutter_bootstrap.js`가 빌드마다 바놀는 `?v=<서비스워커 버전>`을 붙여 로드한다(10-15 추가, 그 전 배포는 엣지에 7일간 예전 파일이 남았다). 진입 파일(index.html·flutter_bootstrap.js 등)은 `no-store`다. `no-cache`로 두면 Cloudflare가 `.js`를 엣지에 넣고 브라우저 TTL을 4시간으로 덮어써 새 릴리스가 최대 4시간 늦게 보인다(10-15 확인). `assets/`(트리쉐이킹된 아이콘 폰트·매니페스트)도 고정 이름이라 `no-store`다 — 10-15 배포 때 엣지에 남은 예전 아이콘 폰트 때문에 새 화면의 아이콘이 비어 보였다. 이미 엣지에 들어간 파일은 TTL이 끝나거나 Cloudflare 대시보드에서 캐시를 비워야 바뀜다. `canvaskit/`는 Flutter SDK를 올릴 때만 바뀜니 그때는 Cloudflare 대시보드에서 캐시를 비운다. 10-15 저녁부터는 HTTPS(운영)에서 자산을 `/r/<릴리스 버전>/assets/...`로 불러 릴리스마다 CDN 캐시 키가 바뀌고, nginx가 `/r/` 접두사를 떼어 `/assets/`로 돌려준다(`web/flutter_bootstrap.js`의 `assetBase`). 아이콘 폰트가 바뀌어도 Cloudflare 캐시 비우기가 필요 없다.
 
