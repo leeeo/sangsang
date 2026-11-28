@@ -11,16 +11,17 @@ abstract final class AppColors {
   static const sent = Color(0xFF526789);
   static const received = Color(0xFF28675A);
   static const danger = Color(0xFFB33F3D);
+  static const recordSkeletonDark = Color(0xFF6D8175);
 
   static Color sentOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFFB3C6E7)
-          : sent;
+      ? const Color(0xFFB3C6E7)
+      : sent;
 
   static Color receivedOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? const Color(0xFFA4CBB3)
-          : received;
+      ? const Color(0xFFA4CBB3)
+      : received;
 }
 
 /// 상부상조 테마 = leeeo 공통 테마(`LeeeoTheme`) + 상부상조 팔레트 재정의.
@@ -35,6 +36,21 @@ abstract final class AppTheme {
 
   static ThemeData get light => LeeeoTheme.light(config);
   static ThemeData get dark => LeeeoTheme.dark(config);
+
+  /// The shared skeleton uses outlineVariant; override it only for its
+  /// decorative shapes, without recoloring separators or actual controls.
+  static Widget recordSkeleton(BuildContext context, Widget child) {
+    final theme = Theme.of(context);
+    if (theme.brightness != Brightness.dark) return child;
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(
+          outlineVariant: AppColors.recordSkeletonDark,
+        ),
+      ),
+      child: child,
+    );
+  }
 
   static ColorScheme _scheme(Brightness brightness) {
     final dark = brightness == Brightness.dark;
@@ -63,9 +79,18 @@ abstract final class AppTheme {
     return base.copyWith(
       scaffoldBackgroundColor: canvas,
       textTheme: base.textTheme.copyWith(
-        bodyLarge: base.textTheme.bodyLarge?.copyWith(fontSize: 17, height: 1.5),
-        bodyMedium: base.textTheme.bodyMedium?.copyWith(fontSize: 16, height: 1.45),
-        bodySmall: base.textTheme.bodySmall?.copyWith(fontSize: 14, height: 1.4),
+        bodyLarge: base.textTheme.bodyLarge?.copyWith(
+          fontSize: 17,
+          height: 1.5,
+        ),
+        bodyMedium: base.textTheme.bodyMedium?.copyWith(
+          fontSize: 16,
+          height: 1.45,
+        ),
+        bodySmall: base.textTheme.bodySmall?.copyWith(
+          fontSize: 14,
+          height: 1.4,
+        ),
         titleLarge: base.textTheme.titleLarge?.copyWith(
           fontSize: 22,
           fontWeight: FontWeight.w700,
@@ -87,7 +112,10 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -101,7 +129,9 @@ abstract final class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(64, 52),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
