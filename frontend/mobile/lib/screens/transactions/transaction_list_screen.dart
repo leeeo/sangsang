@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_config.dart';
+import '../../core/app_theme.dart';
 import '../../models/record_query.dart';
 import '../../models/transaction.dart';
 import '../../providers/category_provider.dart';
@@ -156,7 +157,9 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
         _selected != 'all' ||
         _categoryId != null ||
         _period != null;
-    final initialPending = _firstLoad && records.items.isEmpty;
+    // The home screen may have filled the shared provider with five recent
+    // records. That is not a result from this screen's first query.
+    final initialPending = _firstLoad;
     final usable = !_categoryError && records.error == null;
     final filters = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -347,8 +350,11 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                       itemBuilder: (_, index) => ExcludeSemantics(
                         child: Opacity(
                           opacity: showSkeleton ? 1 : 0,
-                          child: RecordTile.skeleton(
-                            key: ValueKey('record-skeleton-$index'),
+                          child: AppTheme.recordSkeleton(
+                            context,
+                            RecordTile.skeleton(
+                              key: ValueKey('record-skeleton-$index'),
+                            ),
                           ),
                         ),
                       ),
@@ -478,7 +484,10 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
           liveRegion: true,
           label: visible ? '기록을 불러오는 중' : '',
           child: ExcludeSemantics(
-            child: Opacity(opacity: visible ? 1 : 0, child: placeholder),
+            child: Opacity(
+              opacity: visible ? 1 : 0,
+              child: AppTheme.recordSkeleton(context, placeholder),
+            ),
           ),
         ),
       ],
