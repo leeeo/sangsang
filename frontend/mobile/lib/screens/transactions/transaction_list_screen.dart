@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_config.dart';
 import '../../models/record_query.dart';
@@ -27,6 +28,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
   DateTimeRange? _period;
   RecordOrder _order = RecordOrder.newest;
   int _resetVersion = 0;
+  bool _firstLoad = true;
 
   @override
   void initState() {
@@ -75,6 +77,8 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
       ]);
     } catch (_) {
       if (mounted) setState(() => _categoryError = true);
+    } finally {
+      if (mounted && _firstLoad) setState(() => _firstLoad = false);
     }
   }
 
@@ -152,8 +156,8 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
         _selected != 'all' ||
         _categoryId != null ||
         _period != null;
-    final usable =
-        !records.isLoading && !_categoryError && records.error == null;
+    final initialPending = _firstLoad && records.items.isEmpty;
+    final usable = !_categoryError && records.error == null;
     final filters = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -265,7 +269,9 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
           ),
         ],
         const SizedBox(height: 12),
-        if (usable && result != null)
+        if (initialPending)
+          const SizedBox.shrink()
+        else if (usable && result != null)
           Card(
             child: Padding(
               padding: const EdgeInsets.all(12),
@@ -312,95 +318,170 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
             ),
         ],
       ),
-      body: PageBody(
-        child: RefreshIndicator(
-          onRefresh: _reload,
-          child: CustomScrollView(
-            key: const ValueKey('record-list'),
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                sliver: SliverToBoxAdapter(child: filters),
-              ),
-              if (records.isLoading)
-                const SliverToBoxAdapter(
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      semanticsLabel: '기록을 불러오는 중',
-                    ),
-                  ),
-                )
-              else if (_categoryError ||
-                  (records.error != null && visible.isEmpty))
-                SliverToBoxAdapter(
-                  child: AppErrorState(
-                    message: _categoryError
-                        ? '분류 정보를 불러오지 못했어요.'
-                        : records.error!,
-                    onRetry: _reload,
-                  ),
-                )
-              else if (visible.isEmpty)
-                SliverToBoxAdapter(
-                  child: AppEmptyState(
-                    icon: Icons.history_outlined,
-                    title: filtered ? '조건에 맞는 기록이 없어요' : '아직 남긴 기록이 없어요',
-                    message: filtered
-                        ? '검색어나 필터를 바꿔 보세요.'
-                        : '축하와 위로를 전한 날을 기억해 두세요.',
-                    actionLabel: local && filtered ? '필터 초기화' : '경조사비 기록',
-                    onAction: local && filtered ? _reset : _addRecord,
-                  ),
-                )
-              else
+      body: SkeletonDelay(
+        pending: initialPending,
+        builder: (context, showSkeleton) => PageBody(
+          child: RefreshIndicator(
+            onRefresh: _reload,
+            child: CustomScrollView(
+              key: const ValueKey('record-list'),
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  sliver: SliverList.builder(
-                    itemCount: visible.length,
-                    itemBuilder: (_, index) {
-                      final record = visible[index];
-                      return RecordTile(
-                        key: ValueKey(record.id),
-                        record: record,
-                        sameNameNumber: result?.sameNameNumbers[record.id],
-                        onDelete: _deletingId == record.id
-                            ? null
-                            : () => _delete(record),
-                      );
-                    },
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  sliver: SliverToBoxAdapter(
+                    child: initialPending
+                        ? _withPendingTotals(
+                            filters,
+                            visible: showSkeleton,
+                            local: local,
+                          )
+                        : filters,
                   ),
                 ),
-              if (records.error != null && visible.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(
-                      records.error!,
-                      style: TextStyle(color: colors.error),
+                if (initialPending)
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    sliver: SliverList.builder(
+                      itemCount: 7,
+                      itemBuilder: (_, index) => ExcludeSemantics(
+                        child: Opacity(
+                          opacity: showSkeleton ? 1 : 0,
+                          child: RecordTile.skeleton(
+                            key: ValueKey('record-skeleton-$index'),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                else if (records.isLoading && visible.isEmpty)
+                  const SliverToBoxAdapter(
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        semanticsLabel: '기록을 불러오는 중',
+                      ),
+                    ),
+                  )
+                else if (_categoryError ||
+                    (records.error != null && visible.isEmpty))
+                  SliverToBoxAdapter(
+                    child: AppErrorState(
+                      message: _categoryError
+                          ? '분류 정보를 불러오지 못했어요.'
+                          : records.error!,
+                      onRetry: _reload,
+                    ),
+                  )
+                else if (visible.isEmpty)
+                  SliverToBoxAdapter(
+                    child: AppEmptyState(
+                      icon: Icons.history_outlined,
+                      title: filtered ? '조건에 맞는 기록이 없어요' : '아직 남긴 기록이 없어요',
+                      message: filtered
+                          ? '검색어나 필터를 바꿔 보세요.'
+                          : '축하와 위로를 전한 날을 기억해 두세요.',
+                      actionLabel: local && filtered ? '필터 초기화' : '경조사비 기록',
+                      onAction: local && filtered ? _reset : _addRecord,
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    sliver: SliverList.builder(
+                      itemCount: visible.length,
+                      itemBuilder: (_, index) {
+                        final record = visible[index];
+                        return RecordTile(
+                          key: ValueKey(record.id),
+                          record: record,
+                          reserveListSlots: true,
+                          sameNameNumber: result?.sameNameNumbers[record.id],
+                          onDelete: _deletingId == record.id
+                              ? null
+                              : () => _delete(record),
+                        );
+                      },
                     ),
                   ),
-                ),
-              if (records.isLoadingMore)
-                const SliverToBoxAdapter(
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (!local && records.hasMore)
-                SliverToBoxAdapter(
-                  child: OutlinedButton(
-                    key: const ValueKey('load-more-records'),
-                    onPressed: records.loadMore,
-                    child: Text(
-                      '이전 기록 더 보기 (${records.items.length}/${records.total})',
+                if (records.error != null && visible.isNotEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(
+                        records.error!,
+                        style: TextStyle(color: colors.error),
+                      ),
                     ),
                   ),
-                ),
-              const SliverToBoxAdapter(child: SizedBox(height: 20)),
-            ],
+                if (records.isLoadingMore)
+                  const SliverToBoxAdapter(
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (!local && records.hasMore)
+                  SliverToBoxAdapter(
+                    child: OutlinedButton(
+                      key: const ValueKey('load-more-records'),
+                      onPressed: records.loadMore,
+                      child: Text(
+                        '이전 기록 더 보기 (${records.items.length}/${records.total})',
+                      ),
+                    ),
+                  ),
+                const SliverToBoxAdapter(child: SizedBox(height: 20)),
+              ],
+            ),
           ),
         ),
       ),
       bottomNavigationBar: const AppNavigation(index: 1),
+    );
+  }
+
+  Widget _withPendingTotals(
+    Widget filters, {
+    required bool visible,
+    required bool local,
+  }) {
+    final filterColumn = filters as Column;
+    final theme = Theme.of(context);
+    final placeholder = local
+        ? Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonLine(
+                    sizingText: Text(
+                      '결과 0건 · 합계 0원',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Row(
+                    children: [
+                      SkeletonLine(sizingText: Text('보냄 0원')),
+                      SizedBox(width: 12),
+                      SkeletonLine(sizingText: Text('받음 0원')),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          )
+        : const SkeletonLine(sizingText: Text('기록 00건'));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ...filterColumn.children.take(filterColumn.children.length - 1),
+        Semantics(
+          liveRegion: true,
+          label: visible ? '기록을 불러오는 중' : '',
+          child: ExcludeSemantics(
+            child: Opacity(opacity: visible ? 1 : 0, child: placeholder),
+          ),
+        ),
+      ],
     );
   }
 }

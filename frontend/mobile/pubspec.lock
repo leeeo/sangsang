@@ -378,8 +378,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/leeeo_app_core"
-      ref: "leeeo_app_core-v0.1.1"
-      resolved-ref: "0d0e8c7155e61b3fa90483bfe9254fb2681f899f"
+      ref: "86504246f07058e3e8be429f1a16b9e082cbc80e"
+      resolved-ref: "86504246f07058e3e8be429f1a16b9e082cbc80e"
       url: "https://github.com/leeeo/leeeo-app.git"
     source: git
     version: "0.1.1"
