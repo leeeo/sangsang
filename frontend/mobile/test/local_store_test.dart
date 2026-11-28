@@ -39,11 +39,18 @@ void main() {
     expect((await store.listTransactions())['total'], 0);
     await store.createTransaction(categoryId: 'sys-15', amount: 500,
       type: 'income', transactionDate: '2026-11-26', counterpartyName: '합성');
-    final skip = await store.importLedger(rows, skipDuplicates: true);
+    final skip = await store.importLedger(rows);
     expect(skip, (added: 1, skipped: 1, invalid: 1));
-    final keep = await store.importLedger(rows, skipDuplicates: false);
-    expect(keep, (added: 2, skipped: 0, invalid: 1));
-    expect((await store.listTransactions())['total'], 4);
+    final repeated = await store.importLedger(rows);
+    expect(repeated, (added: 0, skipped: 2, invalid: 1));
+    expect((await store.listTransactions())['total'], 2);
+    await store.createTransaction(categoryId: 'sys-15', amount: 700,
+      type: 'income', transactionDate: '2026-11-27', counterpartyName: '다른 사람');
+    expect(await store.hasLedgerImportUndo(), isTrue);
+    expect(await store.undoLedgerImport(), 1);
+    expect((await store.listTransactions())['total'], 2);
+    expect(await store.hasLedgerImportUndo(), isFalse);
+    expect(await store.undoLedgerImport(), 0);
   });
 
   String today() {

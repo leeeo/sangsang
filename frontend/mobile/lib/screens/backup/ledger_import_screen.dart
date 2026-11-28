@@ -1,17 +1,19 @@
-import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/file_download.dart';
 import '../../core/import_file.dart';
 import '../../data/ledger_import.dart';
+import '../../data/ledger_import_template.dart';
 import '../../data/local_store.dart';
 import '../../models/category.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/delayed_spinner.dart';
+import 'ledger_import_preview.dart';
 
 class LedgerImportScreen extends StatefulWidget {
   const LedgerImportScreen({super.key});
@@ -21,15 +23,22 @@ class LedgerImportScreen extends StatefulWidget {
 }
 
 class _LedgerImportScreenState extends State<LedgerImportScreen> {
-  static const _pageSize = 10;
-  // Leave room for the row number and Material table margins at 320dp.
-  static const _statusColumnWidth = 184.0;
   List<ImportRow>? _rows;
   ({int added, int skipped, int invalid})? _result;
   String? _error;
   bool _busy = false;
-  bool _skip = true;
+  bool _canUndo = false;
+  List<ImportRow> _errorRows = const [];
   int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _run(() async {
+      final available = await LocalStore.instance.hasLedgerImportUndo();
+      if (mounted) setState(() => _canUndo = available);
+    }, '이전 가져오기 상태를 확인하지 못했어요.');
+  }
 
   Future<void> _run(Future<void> Function() work, String failure) async {
     setState(() {
@@ -47,17 +56,38 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
     }
   }
 
-  Future<void> _template() => _run(() async {
-    const name = 'sangsang-import-template.csv';
-    final data = '\uFEFF${LedgerImport.template}';
+  Future<void> _download(String name, Uint8List bytes, String mime) async {
     if (kIsWeb) {
-      downloadTextFile(name, data, 'text/csv;charset=utf-8');
+      downloadBytesFile(name, bytes, mime);
     } else {
-      final dir = await getTemporaryDirectory();
-      final file = await File('${dir.path}/$name').writeAsString(data);
-      await Share.shareXFiles([XFile(file.path, mimeType: 'text/csv')]);
+      final origin = context.findRenderObject();
+      await Share.shareXFiles(
+        [XFile.fromData(bytes, mimeType: mime)],
+        fileNameOverrides: [name],
+        sharePositionOrigin: origin is RenderBox
+            ? origin.localToGlobal(Offset.zero) & origin.size
+            : null,
+      );
     }
-  }, '양식을 내려받지 못했어요. 다시 시도해 주세요.');
+  }
+
+  Future<void> _template() => _run(
+    () => _download(
+      'sangsang-import-template.xlsx',
+      ledgerImportTemplate(),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ),
+    '양식을 내려받지 못했어요. 다시 시도해 주세요.',
+  );
+
+  Future<void> _downloadErrors() => _run(
+    () => _download(
+      'sangsang-import-errors.csv',
+      utf8.encode(LedgerImport.errorCsv(_errorRows)),
+      'text/csv;charset=utf-8',
+    ),
+    '오류 파일을 내려받지 못했어요. 다시 시도해 주세요.',
+  );
 
   Future<void> _pick() => _run(() async {
     final file = await pickImportFile(['xlsx', 'csv']);
@@ -65,7 +95,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
     setState(() {
       _rows = null;
       _result = null;
-      _skip = true;
+      _errorRows = const [];
       _page = 0;
     });
     final bytes = await readImportFile(
@@ -84,26 +114,75 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
       categories,
       keys,
     );
-    if (mounted) setState(() => _rows = rows);
+    if (mounted) {
+      setState(() {
+        _rows = rows;
+        _errorRows = rows.where((r) => r.error != null).toList();
+      });
+    }
   }, '파일을 열지 못했어요. 다시 선택해 주세요.');
 
-  Future<void> _save() => _run(() async {
-    final result = await LocalStore.instance.importLedger(
-      _rows!,
-      skipDuplicates: _skip,
-    );
-    if (!mounted) return;
-    setState(() {
-      _rows = null;
-      _result = result;
-    });
-  }, '기록을 저장하지 못했어요. 장부에 반영하지 않았으니 다시 시도해 주세요.');
+  Future<bool> _confirm(
+    String title,
+    String description,
+    String action,
+  ) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(description),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(action),
+            ),
+          ],
+        ),
+      ) ??
+      false;
 
-  String _display(ImportRow row, int index) {
-    if (row.cells.length <= index || row.cells[index].isEmpty) return '—';
-    final value = row.cells[index];
-    if (value.length > 2048) return '내용이 너무 길어요';
-    return value.length > 100 ? '${value.characters.take(100)}…' : value;
+  Future<void> _save(List<ImportRow> rows, int eligible) async {
+    final confirmed = await _confirm(
+      '새 기록 $eligible건을 추가할까요?',
+      '중복과 고칠 행은 빼고 이 기기에만 저장해요. 가장 최근 가져오기만 되돌릴 수 있어요.',
+      '확정하고 저장',
+    );
+    if (!confirmed || !mounted) return;
+    await _run(() async {
+      final result = await LocalStore.instance.importLedger(rows);
+      if (!mounted) return;
+      setState(() {
+        _rows = null;
+        _result = result;
+        _canUndo = result.added > 0 || _canUndo;
+      });
+    }, '기록을 저장하지 못했어요. 장부에 반영하지 않았으니 다시 시도해 주세요.');
+  }
+
+  Future<void> _undo() async {
+    final confirmed = await _confirm(
+      '가장 최근 가져오기를 되돌릴까요?',
+      '그때 추가한 기록만 지워요. 이전 기록과 나중에 직접 추가한 기록은 남아요.',
+      '되돌리기',
+    );
+    if (!confirmed || !mounted) return;
+    await _run(() async {
+      final removed = await LocalStore.instance.undoLedgerImport();
+      if (!mounted) return;
+      setState(() {
+        _canUndo = false;
+        _result = null;
+        _rows = null;
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('가져온 기록 $removed건을 되돌렸어요.')));
+    }, '가져오기를 되돌리지 못했어요. 다시 시도해 주세요.');
   }
 
   @override
@@ -111,10 +190,6 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
     final rows = _rows;
     final result = _result;
     final theme = Theme.of(context);
-    final invalid = rows?.where((r) => r.error != null).length ?? 0;
-    final duplicates = rows?.where((r) => r.duplicate).length ?? 0;
-    final eligible = (rows?.length ?? 0) - invalid - (_skip ? duplicates : 0);
-    final pageCount = ((rows?.length ?? 0) / _pageSize).ceil();
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
@@ -135,11 +210,12 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
                       const SizedBox(height: 8),
                       const Text(
                         '양식을 엑셀로 열어 첫 시트에 작성하세요.\n'
-                        '날짜는 YYYY-MM-DD, 방향은 보냄 또는 받음으로 적어 주세요.\n'
+                        '날짜는 2026-11-28처럼, 방향은 보냄 또는 받음으로 적어 주세요.\n'
+                        '보낸 금액에 붙은 빼기(-)는 빼고 저장해요.\n'
                         '이름·분류·메모는 비워도 돼요.',
                       ),
                       const SizedBox(height: 8),
-                      const Text('엑셀(.xlsx) 또는 UTF-8 CSV · 최대 2MB, 1,000행'),
+                      const Text('엑셀(.xlsx) 또는 CSV · 최대 5MB, 5,000행'),
                       const SizedBox(height: 16),
                       Wrap(
                         spacing: 8,
@@ -148,7 +224,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
                           OutlinedButton.icon(
                             onPressed: _busy ? null : _template,
                             icon: const Icon(Icons.download_outlined),
-                            label: const Text('CSV 양식 받기'),
+                            label: const Text('엑셀 양식 받기'),
                           ),
                           FilledButton.icon(
                             onPressed: _busy ? null : _pick,
@@ -177,6 +253,15 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
                     ),
                   ),
                 ),
+              if (_canUndo && rows == null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _busy ? null : _undo,
+                    icon: const Icon(Icons.undo),
+                    label: const Text('가져오기 되돌리기'),
+                  ),
+                ),
               if (result != null) ...[
                 const SizedBox(height: 16),
                 Card(
@@ -200,111 +285,23 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
               ],
               if (rows != null) ...[
                 const SizedBox(height: 24),
-                Text('저장 전 미리보기', style: theme.textTheme.titleLarge),
-                const SizedBox(height: 8),
-                if (rows.isEmpty)
-                  const Text('제목 아래에 가져올 기록이 없어요.')
-                else ...[
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      '${rows.length}행 · 오류 $invalid행 · 중복 $duplicates행',
-                    ),
-                  ),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('중복 기록 건너뛰기'),
-                    subtitle: const Text('날짜·이름·금액·방향이 모두 같은 기존 또는 파일 안 기록'),
-                    value: _skip,
-                    onChanged: _busy
-                        ? null
-                        : (value) => setState(() => _skip = value ?? true),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text('표의 나머지 열은 가로로 스크롤해 확인할 수 있어요.'),
-                  const SizedBox(height: 8),
-                  Card(
-                    clipBehavior: Clip.antiAlias,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: DataTable(
-                        dataRowMaxHeight: double.infinity,
-                        columns: [
-                          const DataColumn(label: Text('행')),
-                          const DataColumn(label: Text('상태')),
-                          for (final heading in LedgerImport.headers)
-                            DataColumn(label: Text(heading)),
-                        ],
-                        rows: [
-                          for (final row
-                              in rows.skip(_page * _pageSize).take(_pageSize))
-                            DataRow(
-                              cells: [
-                                DataCell(Text('${row.number}')),
-                                DataCell(
-                                  SizedBox(
-                                    width: _statusColumnWidth,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 8,
-                                      ),
-                                      child: Text(
-                                        row.error ??
-                                            (row.duplicate
-                                                ? (_skip
-                                                      ? '중복 · 건너뜀'
-                                                      : '중복 · 추가 예정')
-                                                : '추가 가능'),
-                                        style: row.error == null
-                                            ? null
-                                            : TextStyle(
-                                                color: theme.colorScheme.error,
-                                              ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                for (
-                                  var i = 0;
-                                  i < LedgerImport.headers.length;
-                                  i++
-                                )
-                                  DataCell(Text(_display(row, i), maxLines: 1)),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (pageCount > 1)
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        TextButton(
-                          onPressed: _page == 0 || _busy
-                              ? null
-                              : () => setState(() => _page--),
-                          child: const Text('이전'),
-                        ),
-                        Text('${_page + 1} / $pageCount'),
-                        TextButton(
-                          onPressed: _page + 1 == pageCount || _busy
-                              ? null
-                              : () => setState(() => _page++),
-                          child: const Text('다음'),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _busy || eligible == 0 ? null : _save,
-                      child: Text('장부에 $eligible건 추가'),
-                    ),
-                  ),
-                ],
+                LedgerImportPreview(
+                  rows: rows,
+                  page: _page,
+                  busy: _busy,
+                  onPage: (page) => setState(() => _page = page),
+                  onSave: (eligible) => _save(rows, eligible),
+                ),
               ],
+              if (_errorRows.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: _busy ? null : _downloadErrors,
+                    icon: const Icon(Icons.download_outlined),
+                    label: const Text('오류 행 CSV 받기'),
+                  ),
+                ),
             ],
           ),
         ),

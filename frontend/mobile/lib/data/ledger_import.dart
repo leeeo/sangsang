@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:cp949_codec/cp949_codec.dart';
+
 import '../models/category.dart';
+import 'backup_format.dart';
 import 'xlsx_rows.dart';
 
 typedef LedgerKey = ({
@@ -52,11 +55,30 @@ class ImportRow {
 }
 
 abstract final class LedgerImport {
-  static const maxBytes = 2 * 1024 * 1024;
-  static const maxRows = 1000;
-  static const tooLarge = '2MB 이하의 엑셀 또는 CSV 파일을 선택해 주세요.';
+  static const maxBytes = 5 * 1024 * 1024;
+  static const maxRows = 5000;
+  static const tooLarge = '5MB 이하의 엑셀 또는 CSV 파일을 선택해 주세요.';
   static const headers = ['날짜', '이름', '금액', '방향', '장부 분류', '메모'];
   static String get template => '${headers.join(',')}\r\n';
+
+  static String errorCsv(Iterable<ImportRow> rows) {
+    final csv = StringBuffer('\uFEFF행,${headers.join(',')},고칠 내용\r\n');
+    for (final row in rows) {
+      if (row.error case final error?) {
+        csv
+          ..write(
+            [
+              row.number,
+              for (var i = 0; i < headers.length; i++)
+                if (i < row.cells.length) row.cells[i] else '',
+              error,
+            ].map(spreadsheetCsvCell).join(','),
+          )
+          ..write('\r\n');
+      }
+    }
+    return csv.toString();
+  }
 
   static List<ImportRow> parse(
     Uint8List bytes,
@@ -68,15 +90,16 @@ abstract final class LedgerImport {
     final List<SheetRow> rows;
     try {
       rows = switch (extension.toLowerCase()) {
-        'csv' => _csvRows(utf8.decode(bytes)),
+        'csv' => _csvRows(_decodeCsv(bytes)),
         'xlsx' => xlsxRows(bytes, maxRows, headers.length),
-        _ => throw const FormatException('.xlsx 또는 UTF-8 CSV 파일을 선택해 주세요.'),
+        'xlsm' || 'xltm' || 'xlam' => throw const FormatException(
+          '매크로 파일은 가져올 수 없어요. 매크로 없이 .xlsx로 저장해 주세요.',
+        ),
+        _ => throw const FormatException('.xlsx 또는 .csv 파일을 선택해 주세요.'),
       };
     } on FormatException catch (e) {
       if (e.source == null && e.message.isNotEmpty) rethrow;
-      throw const FormatException(
-        '파일을 읽을 수 없어요. 엑셀(.xlsx) 또는 UTF-8 CSV인지 확인해 주세요.',
-      );
+      throw const FormatException('파일을 읽을 수 없어요. 엑셀(.xlsx) 또는 CSV인지 확인해 주세요.');
     } catch (_) {
       throw const FormatException('파일 구조를 읽을 수 없어요. 양식과 첫 번째 시트를 확인해 주세요.');
     }
@@ -116,24 +139,25 @@ abstract final class LedgerImport {
     final [date, person, value, direction, category, memo] = cells
         .map((s) => s.trim())
         .toList();
-    final day = DateTime.tryParse(date);
-    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date) ||
-        day == null ||
-        day.year < 1900 ||
-        day.year > 2100 ||
-        day.toIso8601String().substring(0, 10) != date) {
-      return bad('날짜를 YYYY-MM-DD로 입력해 주세요.');
+    final day = _date(date);
+    if (day == null) {
+      return bad('날짜를 2026-11-28처럼 실제 날짜로 입력해 주세요.');
     }
-    if (person.length > 100 ||
-        memo.length > 1000 ||
-        cells.any((s) => s.contains('\u0000'))) {
-      return bad('이름은 100자, 메모는 1,000자 이내로 입력해 주세요.');
+    if (person.length > 100) return bad('이름은 100자 이내로 입력해 주세요.');
+    if (memo.length > 1000) return bad('메모는 1,000자 이내로 입력해 주세요.');
+    for (var i = 0; i < cells.length; i++) {
+      if (cells[i].contains('\u0000')) {
+        return bad('${headers[i]} 열에 읽을 수 없는 문자가 있어요.');
+      }
     }
-    final amount = int.tryParse(value.replaceAll(',', ''));
-    if (!RegExp(r'^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$').hasMatch(value) ||
+    final amountText = value.replaceFirst(RegExp(r'\s*원$'), '');
+    final amount = int.tryParse(amountText.replaceAll(',', ''));
+    if (!RegExp(
+          r'^-?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$',
+        ).hasMatch(amountText) ||
         amount == null ||
-        amount < 1 ||
-        amount > 1000000000) {
+        amount == 0 ||
+        amount.abs() > 1000000000) {
       return bad('금액은 1~10억 원 사이의 정수로 입력해 주세요.');
     }
     final type = switch (direction) {
@@ -142,6 +166,9 @@ abstract final class LedgerImport {
       _ => null,
     };
     if (type == null) return bad('방향에 ‘보냄’ 또는 ‘받음’을 입력해 주세요.');
+    if (type == 'income' && amount < 0) {
+      return bad('금액은 ‘받음’일 때 양수로 입력해 주세요.');
+    }
     final categoryId = category.isEmpty
         ? (type == 'expense' ? 'sys-14' : 'sys-15')
         : categories
@@ -152,8 +179,8 @@ abstract final class LedgerImport {
               )
               .singleOrNull
               ?.id;
-    if (categoryId == null) return bad('방향에 맞는 장부 분류 이름을 입력하거나 비워 주세요.');
-    final key = ledgerKey(date, person, amount, type);
+    if (categoryId == null) return bad('장부 분류에 방향에 맞는 이름을 입력하거나 비워 주세요.');
+    final key = ledgerKey(day, person, amount.abs(), type);
     return ImportRow(
       row.number,
       cells,
@@ -161,6 +188,32 @@ abstract final class LedgerImport {
       categoryId: categoryId,
       duplicate: !seen.add(key),
     );
+  }
+
+  static String? _date(String text) {
+    final parts = RegExp(
+      r'^(\d{4})\s*(?:[./-]|년)\s*(\d{1,2})\s*(?:[./-]|월)\s*(\d{1,2})\s*[.일]?$',
+    ).firstMatch(text);
+    if (parts == null) return null;
+    final year = int.parse(parts[1] ?? '');
+    final month = int.parse(parts[2] ?? '');
+    final day = int.parse(parts[3] ?? '');
+    if (year < 1900 || year > 2100) return null;
+    final date = DateTime.utc(year, month, day);
+    if (date.month != month || date.day != day) return null;
+    return date.toIso8601String().substring(0, 10);
+  }
+
+  static String _decodeCsv(Uint8List bytes) {
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      try {
+        return const CP949Codec().decode(bytes);
+      } on FormatException {
+        throw const FormatException('CSV는 UTF-8 또는 한국어 인코딩으로 저장해 주세요.');
+      }
+    }
   }
 
   static List<SheetRow> _csvRows(String text) {
@@ -180,7 +233,7 @@ abstract final class LedgerImport {
     void addRow() {
       addField();
       if (rows.length > maxRows) {
-        throw const FormatException('제목 아래 1,000행까지 가져올 수 있어요.');
+        throw const FormatException('제목 아래 5,000행까지 가져올 수 있어요.');
       }
       rows.add((number: rows.length + 1, cells: cells, hasFormula: false));
       cells = [];

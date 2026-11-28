@@ -11,6 +11,17 @@ typedef SheetRow = ({int number, List<String> cells, bool hasFormula});
 /// evaluation, cached formula values, or resolution outside the workbook.
 List<SheetRow> xlsxRows(Uint8List bytes, int maxRows, int columns) {
   final zip = _WorkbookZip(bytes);
+  const macroError = FormatException(
+    '매크로 파일은 가져올 수 없어요. 매크로 없이 .xlsx로 저장해 주세요.',
+  );
+  if (zip.hasMacroParts) throw macroError;
+  if (zip.contains('[Content_Types].xml') &&
+      zip.xml('[Content_Types].xml').rootElement.childElements.any((part) {
+        final type = part.getAttribute('ContentType')?.toLowerCase() ?? '';
+        return type.contains('macroenabled') || type.contains('vbaproject');
+      })) {
+    throw macroError;
+  }
   final workbook = zip.xml('xl/workbook.xml');
   final rels = zip.xml('xl/_rels/workbook.xml.rels');
   final sheet = _elements(workbook, 'sheet').firstOrNull;
@@ -228,7 +239,7 @@ class _WorkbookZip {
     var depth = 0;
     var nodes = 0;
     for (final event in parseEvents(text, validateNesting: true)) {
-      if (event is XmlDoctypeEvent || ++nodes > 120000) {
+      if (event is XmlDoctypeEvent || ++nodes > 300000) {
         throw const FormatException('지원하지 않는 엑셀 문서 구조예요.');
       }
       if (event is XmlStartElementEvent && !event.isSelfClosing) depth++;
@@ -237,4 +248,9 @@ class _WorkbookZip {
     }
     return XmlDocument.parse(text);
   }
+
+  bool get hasMacroParts => _entries.keys.any((part) {
+    final path = part.toLowerCase();
+    return path.contains('/vbaproject') || path.startsWith('xl/macrosheets/');
+  });
 }
