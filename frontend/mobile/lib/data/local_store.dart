@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:path/path.dart' as p;
@@ -5,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'backup_format.dart';
 import 'ledger_import.dart';
+import 'ledger_import_undo.dart';
 import 'web_db_factory.dart';
 
 /// 로컬 우선 모드(APP_MODE=local)의 데이터 저장소 (기기 내 SQLite).
@@ -271,40 +273,62 @@ class LocalStore {
   };
 
   Future<({int added, int skipped, int invalid})> importLedger(
-    List<ImportRow> rows, {required bool skipDuplicates}
+    List<ImportRow> rows,
   ) async {
     final db = await _database;
     return db.transaction((txn) async {
-      final seen = skipDuplicates ? await _ledgerKeys(txn) : <LedgerKey>{};
+      final seen = await _ledgerKeys(txn);
       var added = 0, skipped = 0, invalid = 0;
       final batch = txn.batch();
+      final transactionIds = <String>[];
+      final relationshipIds = <String>[];
       for (final row in rows) {
         final key = row.key;
         if (key == null) {
           invalid++;
           continue;
         }
-        if (!seen.add(key) && skipDuplicates) {
+        if (!seen.add(key)) {
           skipped++;
           continue;
         }
         final now = _nowIso();
+        final id = _newId();
+        transactionIds.add(id);
         batch.insert('transactions', {
-          'id': _newId(), 'category_id': row.categoryId, 'amount': key.amount,
+          'id': id, 'category_id': row.categoryId, 'amount': key.amount,
           'type': key.direction, 'transaction_date': key.date,
           'counterparty_name': _emptyToNull(row.person),
           'memo': _emptyToNull(row.memo), 'created_at': now,
         });
         if (row.person.isNotEmpty) {
+          final relationshipId = _newId();
+          relationshipIds.add(relationshipId);
           batch.insert('relationships', {
-            'id': _newId(), 'counterparty_name': row.person, 'created_at': now,
+            'id': relationshipId, 'counterparty_name': row.person, 'created_at': now,
           }, conflictAlgorithm: ConflictAlgorithm.ignore);
         }
         added++;
       }
+      if (transactionIds.isNotEmpty) {
+        await createLedgerImportUndo(txn);
+        await saveLedgerImportUndo(txn, (
+          backup: jsonEncode(await _exportBackup(txn)),
+          transactions: transactionIds,
+          relationships: relationshipIds,
+        ));
+      }
       await batch.commit(noResult: true);
       return (added: added, skipped: skipped, invalid: invalid);
     });
+  }
+
+  Future<bool> hasLedgerImportUndo() async =>
+      ledgerImportUndoAvailable(await _database);
+
+  Future<int> undoLedgerImport() async {
+    final db = await _database;
+    return db.transaction(consumeLedgerImportUndo);
   }
 
   Map<String, dynamic> _transactionJson(Map<String, Object?> r) => {
@@ -512,8 +536,10 @@ class LocalStore {
 
   /// 전체 로컬 데이터를 JSON 직렬화 가능한 Map으로 내보낸다 (백업용).
   /// 사용자 정의 카테고리만 포함(시스템 15종은 DB 생성 시 자동 시드됨).
-  Future<Map<String, dynamic>> exportBackup() async {
-    final db = await _database;
+  Future<Map<String, dynamic>> exportBackup() async =>
+      _exportBackup(await _database);
+
+  Future<Map<String, dynamic>> _exportBackup(DatabaseExecutor db) async {
     return {
       'app': 'sangbu-sangjo',
       'schema': 1,

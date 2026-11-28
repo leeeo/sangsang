@@ -5,11 +5,17 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sangbu_sangjo/data/backup_format.dart';
 import 'package:sangbu_sangjo/data/ledger_import.dart';
+import 'package:sangbu_sangjo/data/ledger_import_template.dart';
 import 'package:sangbu_sangjo/models/category.dart';
 
 Uint8List bytes(String s) => Uint8List.fromList(utf8.encode(s));
 
-Uint8List xlsx(String rows, {String strings = '<sst/>', String? target}) {
+Uint8List xlsx(
+  String rows, {
+  String strings = '<sst/>',
+  String? target,
+  bool macro = false,
+}) {
   final zip = Archive();
   void add(String name, String value) =>
       zip.add(ArchiveFile.bytes(name, bytes(value)));
@@ -24,6 +30,12 @@ Uint8List xlsx(String rows, {String strings = '<sst/>', String? target}) {
         'Target="${target ?? 'worksheets/custom.xml'}"/></Relationships>',
   );
   add('xl/sharedStrings.xml', strings);
+  if (macro) {
+    add(
+      '[Content_Types].xml',
+      '<Types><Override ContentType="application/vnd.ms-excel.sheet.macroEnabled.main+xml"/></Types>',
+    );
+  }
   add(
     'xl/worksheets/custom.xml',
     '<worksheet><sheetData>$rows</sheetData></worksheet>',
@@ -75,7 +87,7 @@ void main() {
       '날짜를',
       '금액은',
       '방향에',
-      '방향에',
+      '장부',
       '쉼표와',
     ]);
   });
@@ -99,7 +111,7 @@ void main() {
     for (final input in [
       '잘못된 제목\n',
       '${LedgerImport.template}"닫히지 않음',
-      '${LedgerImport.template}${'2026-11-26,가,100,받음,,\n' * 1001}',
+      '${LedgerImport.template}${'2026-11-26,가,100,받음,,\n' * (LedgerImport.maxRows + 1)}',
     ]) {
       expect(
         () => LedgerImport.parse(bytes(input), 'csv', [], {}),
@@ -115,6 +127,32 @@ void main() {
       ),
       throwsFormatException,
     );
+  });
+
+  test('엑셀 양식을 읽으면 실제 편집용 예시와 안내 시트가 있다', () {
+    final template = ledgerImportTemplate();
+    final parsed = LedgerImport.parse(template, 'xlsx', [], {});
+    expect(parsed.single.key?.amount, 50000);
+    final workbook = ZipDecoder().decodeBytes(template);
+    expect(workbook.findFile('xl/worksheets/sheet2.xml'), isNotNull);
+  });
+
+  test('한국어 윈도 CSV의 한글과 음수 보낸 금액을 복원한다', () {
+    // CP949 bytes, including 똠 (outside KS X 1001).
+    final input = Uint8List.fromList(
+      base64Decode(
+        's6/CpSzAzLinLLHdvtcsuebH4izA5brOILrQt/ksuN648A0KMjAyNrPiIDExv/kg'
+        'MjjAzyyMYywiLTUwLDAwMCC/+CIsurizvywsDQo=',
+      ),
+    );
+    final row = LedgerImport.parse(input, 'csv', [], {}).single;
+    expect(row.person, '똠');
+    expect(row.key, ledgerKey('2026-11-28', '똠', 50000, 'expense'));
+    final eucKr = base64Decode(
+      's6/CpSzAzLinLLHdvtcsuebH4izA5brOILrQt/ksuN648A0KMjAyNi4xMS4yOC4s'
+      'v7m9wyw1MDAsud7AvSwsDQo=',
+    );
+    expect(LedgerImport.parse(eucKr, 'csv', [], {}).single.person, '예시');
   });
 
   test('XLSX 첫 번째 워크시트의 Excel 날짜·공유문자열과 수식 제외', () {
@@ -136,6 +174,7 @@ void main() {
     final zip = xlsx(xlsxHeader);
     for (final input in [
       xlsx(xlsxHeader, target: 'https://example.invalid/sheet.xml'),
+      xlsx(xlsxHeader, macro: true),
       xlsx(xlsxHeader, strings: '<!DOCTYPE sst [<!ENTITY x "가">]><sst/>'),
       xlsx(xlsxHeader, strings: 'a' * (8 * 1024 * 1024 + 1)),
       Uint8List.sublistView(zip, 0, zip.length - 8),
@@ -145,6 +184,23 @@ void main() {
         throwsFormatException,
       );
     }
+  });
+
+  test('오류 CSV에는 문제 행만 들어가며 수식처럼 시작하는 텍스트도 안전하다', () {
+    final rows = LedgerImport.parse(
+      bytes(
+        '${LedgerImport.template}'
+        '2026-11-28,정상 합성,500,받음,,\n'
+        '2026-11-29,오류 합성,0,받음,,=1+2\n',
+      ),
+      'csv',
+      [],
+      {},
+    );
+    final report = LedgerImport.errorCsv(rows);
+    expect(report, startsWith('\uFEFF'));
+    expect(report, contains(",오류 합성,0,받음,,'=1+2,금액"));
+    expect(report, isNot(contains('정상 합성')));
   });
 
   test('CSV는 수식 접두어를 무력화하고 CR·쉼표·따옴표를 이스케이프한다', () {

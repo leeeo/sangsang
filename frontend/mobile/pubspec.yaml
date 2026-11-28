@@ -63,6 +63,7 @@ dependencies:
   file_picker: ^8.1.0
   # XLSX 가져오기: 크기를 제한한 ZIP 압축 해제와 XML 파싱.
   archive: 4.6.0
+  cp949_codec: 1.0.2
   xml: 7.0.1
   path_provider: ^2.1.0
   sqflite_common_ffi_web: ^1.1.1
