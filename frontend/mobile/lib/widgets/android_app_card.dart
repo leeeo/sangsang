@@ -5,9 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 const _dismissedKey = 'android_app_card_dismissed_v1';
 final _hidden = ValueNotifier<bool>(false);
-final _playUrl = Uri.https('play.google.com', '/store/apps/details', {
-  'id': 'com.sangbusangjo.mobile',
-});
+final _playUrl = Uri.https('leeeo.app', '/go/sangsang/sangsang_web');
 
 class AndroidAppCard extends StatefulWidget {
   const AndroidAppCard({super.key});
