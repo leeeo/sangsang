@@ -4,6 +4,8 @@
     <application
         android:label="상부상조"
         android:name="${applicationName}"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher">
         <!-- AdMob 앱 ID (실제 ID — AdMob 콘솔 '상부상조' 앱).
              광고 단위 ID는 lib/monetization/ad_config.dart 에 있습니다. -->

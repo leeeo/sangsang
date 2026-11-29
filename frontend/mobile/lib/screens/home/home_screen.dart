@@ -123,6 +123,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       textAlign: TextAlign.center),
                 ),
               const SizedBox(height: 24),
+              if (AppConfig.isLocal)
+                Card(child: ListTile(
+                  leading: const Icon(Icons.edit_note),
+                  title: const Text('축의대 모드'),
+                  subtitle: const Text('예식 당일 · 봉투 번호와 식권 장부'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await Navigator.pushNamed(context, '/reception');
+                    if (mounted) await _refresh();
+                  },
+                )),
               const AndroidAppCard(),
               Row(
                 children: [
