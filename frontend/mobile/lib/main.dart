@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -12,6 +14,7 @@ import 'core/api_client.dart' show navigatorKey;
 import 'core/app_config.dart';
 import 'core/app_info.dart';
 import 'core/app_theme.dart';
+import 'data/backup_format.dart';
 import 'widgets/app_shell.dart';
 import 'widgets/delayed_spinner.dart';
 import 'monetization/ads.dart';
@@ -58,8 +61,72 @@ Future<String?> _versionLabel() async {
   }
 }
 
-class SangbuSangjoApp extends StatelessWidget {
+class SangbuSangjoApp extends StatefulWidget {
   const SangbuSangjoApp({super.key});
+
+  @override
+  State<SangbuSangjoApp> createState() => _SangbuSangjoAppState();
+}
+
+class _SangbuSangjoAppState extends State<SangbuSangjoApp> {
+  static const _transfer = MethodChannel('sangsang/transfer');
+  final _messages = GlobalKey<ScaffoldMessengerState>();
+  final _isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool _ready = false;
+  bool _busy = false;
+  bool _changed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isAndroid) {
+      _transfer.setMethodCallHandler((call) async {
+        if (call.method == 'changed') await _openTransfer();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_isAndroid) _transfer.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  Future<void> _openTransfer() async {
+    if (!_isAndroid || !_ready || !AppConfig.isLocal) return;
+    if (_busy) {
+      _changed = true;
+      return;
+    }
+    _busy = true;
+    try {
+      final value = await _transfer.invokeMethod<Object>('take', BackupFormat.maxBytes);
+      final nav = navigatorKey.currentState;
+      if (!mounted || nav == null) return;
+      if (value == 'home') {
+        final path = context.read<AuthProvider>().isLoggedIn ? '/home' : '/setup';
+        nav.pushNamedAndRemoveUntil(path, (_) => false);
+      } else if (value is Uint8List) {
+        await nav.push<void>(MaterialPageRoute(
+          builder: (_) => BackupScreen(sharedBackup: value),
+        ));
+      }
+    } on MissingPluginException {
+      // Android 채널을 설치하지 않은 위젯 테스트.
+    } on PlatformException catch (e) {
+      _messages.currentState?.showSnackBar(SnackBar(
+        content: Text(e.code == 'too_large'
+            ? BackupFormat.tooLarge
+            : '백업 파일을 열 수 없어요. 기록 보관에서 파일을 직접 골라 주세요.'),
+      ));
+    } finally {
+      _busy = false;
+      if (_changed && mounted) {
+        _changed = false;
+        _openTransfer();
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +134,7 @@ class SangbuSangjoApp extends StatelessWidget {
       title: '상부상조',
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
+      scaffoldMessengerKey: _messages,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: context.watch<ThemeModeController>().mode,
@@ -78,7 +146,10 @@ class SangbuSangjoApp extends StatelessWidget {
       supportedLocales: const [Locale('ko', 'KR')],
       // 웹 새로고침 시 주소(/home 등)와 관계없이 진입점부터 시작해 불필요한 '뒤로'를 막는다.
       onGenerateInitialRoutes: (_) => [
-        MaterialPageRoute(builder: (_) => const _AppEntryPoint()),
+        MaterialPageRoute(builder: (_) => _AppEntryPoint(onReady: () {
+          _ready = true;
+          _openTransfer();
+        })),
       ],
       routes: {
         '/login': (_) => const LoginScreen(),
@@ -96,7 +167,9 @@ class SangbuSangjoApp extends StatelessWidget {
 }
 
 class _AppEntryPoint extends StatefulWidget {
-  const _AppEntryPoint();
+  const _AppEntryPoint({required this.onReady});
+
+  final VoidCallback onReady;
 
   @override
   State<_AppEntryPoint> createState() => _AppEntryPointState();
@@ -125,6 +198,7 @@ class _AppEntryPointState extends State<_AppEntryPoint> {
         final entry = AppConfig.isLocal ? '/setup' : '/login';
         Navigator.pushReplacementNamed(
             context, auth.isLoggedIn ? '/home' : entry);
+        widget.onReady();
       }
     } catch (_) {
       if (mounted) setState(() => _error = '기록장을 열지 못했어요. 다시 시도해 주세요.');

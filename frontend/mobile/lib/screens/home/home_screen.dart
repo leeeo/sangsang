@@ -11,6 +11,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../widgets/amount_text.dart';
+import '../../widgets/android_app_card.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/record_tile.dart';
 import '../../widgets/delayed_spinner.dart';
@@ -122,6 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       textAlign: TextAlign.center),
                 ),
               const SizedBox(height: 24),
+              const AndroidAppCard(),
               Row(
                 children: [
                   Expanded(child: Text(DateFormat('yyyy년 M월').format(DateTime.now()),

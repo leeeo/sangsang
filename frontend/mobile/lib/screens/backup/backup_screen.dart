@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -10,10 +9,13 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/file_download.dart';
 import '../../core/import_file.dart';
 import '../../data/backup_format.dart';
+import '../../data/backup_qr.dart';
 import '../../data/local_store.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/android_app_card.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/delayed_spinner.dart';
+import 'backup_qr_screen.dart';
 import 'ledger_import_screen.dart';
 
 /// 데이터 백업/복원 화면 (로컬 모드 전용).
@@ -21,7 +23,9 @@ import 'ledger_import_screen.dart';
 /// - 거래 CSV: 엑셀에서 열어보기용
 /// - 가져오기(JSON): 백업 파일로 복원
 class BackupScreen extends StatefulWidget {
-  const BackupScreen({super.key});
+  const BackupScreen({super.key, this.sharedBackup});
+
+  final Uint8List? sharedBackup;
 
   @override
   State<BackupScreen> createState() => _BackupScreenState();
@@ -29,6 +33,17 @@ class BackupScreen extends StatefulWidget {
 
 class _BackupScreenState extends State<BackupScreen> {
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final bytes = widget.sharedBackup;
+    if (bytes != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _importJson(bytes);
+      });
+    }
+  }
 
   String _todayStamp() {
     final n = DateTime.now();
@@ -48,21 +63,23 @@ class _BackupScreenState extends State<BackupScreen> {
   Future<void> _exportJson() async {
     setState(() => _busy = true);
     try {
-      final data = await LocalStore.instance.exportBackup();
+      final bytes = BackupFormat.encode(await LocalStore.instance.exportBackup());
+      final fileName = 'sangsang-backup-${_todayStamp()}.json';
       if (kIsWeb) {
-        downloadTextFile('sangsang-backup-${_todayStamp()}.json',
-            const JsonEncoder.withIndent('  ').convert(data), 'application/json');
+        downloadBytesFile(fileName, bytes, 'application/json');
         _snack('백업 파일을 내려받았습니다. 안전한 곳에 보관하세요.');
         return;
       }
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/sangsang-backup-${_todayStamp()}.json');
-      await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data));
+      final file = File('${dir.path}/$fileName');
+      await file.writeAsBytes(bytes);
       await Share.shareXFiles(
-        [XFile(file.path)],
+        [XFile(file.path, mimeType: 'application/json')],
         subject: '상부상조 백업',
         text: '상부상조 백업 파일입니다. 안전한 곳(드라이브/파일 앱)에 보관하세요.',
       );
+    } on FormatException catch (e) {
+      _snack('백업 파일을 만들지 못했어요. ${e.message}', error: true);
     } catch (e) {
       debugPrint('Backup export failed: ${e.runtimeType}');
       _snack('백업 파일을 만들지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요.', error: true);
@@ -95,10 +112,43 @@ class _BackupScreenState extends State<BackupScreen> {
     }
   }
 
-  Future<void> _importJson() async {
+  Future<void> _showQr() async {
     setState(() => _busy = true);
     try {
-      await _restoreSelectedBackup();
+      final data = await LocalStore.instance.exportBackup();
+      final parts = BackupQr.encode(BackupFormat.encode(data));
+      if (!mounted) return;
+      await Navigator.push<void>(context, MaterialPageRoute(
+        builder: (_) => BackupQrDisplay(parts: parts),
+      ));
+    } on FormatException catch (e) {
+      _snack(e.message, error: true);
+    } catch (_) {
+      _snack('QR을 만들지 못했어요. JSON 백업 파일로 옮겨 주세요.', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _scanQr() async {
+    final bytes = await Navigator.push<Uint8List>(context, MaterialPageRoute(
+      builder: (_) => const BackupQrScanner(),
+    ));
+    if (bytes != null && mounted) await _importJson(bytes);
+  }
+
+  Future<void> _importJson([Uint8List? sharedBackup]) async {
+    setState(() => _busy = true);
+    try {
+      final Uint8List bytes;
+      if (sharedBackup != null) {
+        bytes = sharedBackup;
+      } else {
+        final file = await pickImportFile(['json']);
+        if (file == null || !mounted) return;
+        bytes = await readImportFile(file, BackupFormat.maxBytes, BackupFormat.tooLarge);
+      }
+      await _restoreBackup(bytes);
     } on FormatException catch (e) {
       _snack(e.message, error: true);
     } catch (_) {
@@ -108,18 +158,17 @@ class _BackupScreenState extends State<BackupScreen> {
     }
   }
 
-  Future<void> _restoreSelectedBackup() async {
-    final file = await pickImportFile(['json']);
-    if (file == null || !mounted) return;
-    final bytes = await readImportFile(file, BackupFormat.maxBytes, BackupFormat.tooLarge);
+  Future<void> _restoreBackup(Uint8List bytes) async {
     final data = BackupFormat.decode(bytes);
+    final preview = await LocalStore.instance.previewBackup(data);
     if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('백업 복원'),
-        content: const Text(
-            '선택한 백업 파일의 내용을 현재 데이터에 복원합니다.\n같은 기록은 덮어쓰고, 새 기록은 추가됩니다. 계속할까요?'),
+        content: Text(
+            '새 기록 ${preview.added}건을 추가하고, 같은 기록 ${preview.overwritten}건을 덮어써요.\n'
+            '백업에 있는 프로필도 바뀔 수 있어요. 계속할까요?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('취소')),
           FilledButton(
@@ -157,6 +206,34 @@ class _BackupScreenState extends State<BackupScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               const _Notice(),
+              const SizedBox(height: 16),
+              const _Section(
+                title: '다른 기기로 옮기기',
+                children: [
+                  Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      '1. 원래 기기에서 JSON 백업을 만들어요.\n'
+                      '2. 그 파일을 새 기기로 옮겨요.\n'
+                      '3. 새 기기의 기록 보관에서 백업 파일로 복원해요.\n\n'
+                      '웹과 Android 앱에서 같은 파일을 써요. '
+                      '웹 화면의 백업 QR을 Android 앱으로 찍어 옮길 수도 있어요.',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const AndroidAppCard(),
+              if (kIsWeb || defaultTargetPlatform == TargetPlatform.android)
+                _Section(title: 'QR로 옮기기', children: [
+                  _ActionTile(
+                    icon: Icons.qr_code_2,
+                    color: Theme.of(context).colorScheme.primary,
+                    title: kIsWeb ? '백업 QR 보여주기' : '백업 QR 찍기',
+                    subtitle: kIsWeb ? 'Android 앱으로 찍어 옮겨요' : '웹에 표시된 QR을 찍어요',
+                    onTap: _busy ? null : kIsWeb ? _showQr : _scanQr,
+                  ),
+                ]),
               const SizedBox(height: 16),
               _Section(title: '내보내기', children: [
                 _ActionTile(
