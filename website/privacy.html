@@ -42,7 +42,7 @@
     <div class="container legal-page">
       <div class="legal-header">
         <h1>개인정보처리방침 · Privacy Policy</h1>
-        <p class="legal-header__meta">최종 수정일 / Last updated: 2026-11-28</p>
+        <p class="legal-header__meta">최종 수정일 / Last updated: 2026-11-30</p>
       </div>
 
       <nav class="toc" aria-label="목차">
@@ -69,7 +69,7 @@
           <p>본 개인정보처리방침은 <strong>leeeo</strong>(이하 "운영자")가 제공하는 모바일 애플리케이션 <strong>상부상조(Sangbu-Sangjo)</strong>(이하 "본 앱")의 이용과 관련하여, 이용자의 정보가 어떻게 처리·보호되는지를 설명합니다.</p>
 
           <h2 id="kr-1">1. 수집하는 정보 및 수집 주체</h2>
-          <p>운영자는 본 앱을 위한 <strong>별도의 서버를 운영하지 않으며, 이용자로부터 직접 개인정보를 수집하지 않습니다.</strong> 이용자가 입력하는 모든 기록은 이용자의 기기 내부에만 저장됩니다(2조). 다만 본 앱은 광고 게재를 위해 제3자 서비스(Google AdMob)를 이용하며, 해당 서비스가 자체적으로 일부 정보를 수집할 수 있습니다(4~5조).</p>
+          <p>운영자는 이용자의 장부를 서버에서 수집하거나 저장하지 않습니다. 장부는 기본적으로 기기에 저장되며, 이용자가 백업을 내보내거나 옮길 수 있습니다(2조). Google ML Kit는 QR 기능의 진단·사용 분석을 위한 정보를 수집하며(2조), Google AdMob은 광고를 위해 정보를 처리합니다(4~5조).</p>
 
           <h2 id="kr-2">2. 기기 로컬 저장 데이터</h2>
           <p>다음 데이터는 <strong>이용자의 기기 내부에만 저장</strong>되며, 운영자의 서버로 전송되지 않습니다.</p>
@@ -77,7 +77,11 @@
             <li><strong>프로필</strong>: 표시용 이름 (회원가입이 아닌, 인사말 표시 용도)</li>
             <li><strong>기록 데이터</strong>: 경조사비 거래 내역(금액, 유형, 일자, 상대방 이름, 메모, 경조사 유형), 상대방별 집계, 사용자 정의 카테고리</li>
           </ul>
-          <div class="callout">⚠️ 현재 버전은 클라우드 백업을 제공하지 않습니다. <strong>앱을 삭제하면 위 데이터가 함께 삭제되며 복구할 수 없습니다.</strong></div>
+          <p>이용자가 백업을 내보내면 장부가 JSON 파일에 포함됩니다. 이용자가 선택한 저장 위치나 공유 대상이 이 사본을 받을 수 있습니다. 웹의 백업 QR에도 복원 가능한 장부가 들어 있으므로 공개하거나 신뢰하지 않는 사람과 공유하지 마세요.</p>
+          <p>Android 앱은 이용자가 백업 QR 스캔을 선택한 경우 카메라 권한을 요청하고 Google ML Kit로 QR을 읽습니다. 카메라 영상과 읽어 낸 QR 내용은 기기에서 처리되며 Google 서버로 전송되지 않습니다. ML Kit는 진단과 사용 분석을 위해 앱 버전·패키지명, 기기 유형·운영체제 정보, 앱 설치 단위 식별자, 응답 시간·오류·기능 사용 이벤트 등의 정보를 Google에 보냅니다. 자세한 내용은 <a href="https://developers.google.com/ml-kit/terms">Google ML Kit 개인정보 보호 안내</a>를 확인하세요.</p>
+          <p>ML Kit 진단 전송은 HTTPS로 암호화되며 광고에 사용되지 않습니다. 진단 정보에는 스캔 설정(이미지 형식·해상도 등)과 입출력 크기도 포함될 수 있지만 카메라 영상이나 QR 내용은 포함되지 않습니다. <a href="https://developers.google.com/ml-kit/android-data-disclosure">Google의 Android ML Kit 데이터 공개 안내</a>를 확인하세요.</p>
+          <p>Android 알림 권한은 이용자가 설정한 경조사 일정의 로컬 알림을 표시하는 용도로 사용합니다.</p>
+          <div class="callout">⚠️ 앱은 클라우드 백업을 제공하지 않습니다. 앱을 삭제하면 앱 안의 장부가 삭제됩니다. 별도로 내보낸 백업이 있다면 복원에 사용할 수 있습니다.</div>
 
           <h2 id="kr-3">3. 계정 및 서버 수집 여부</h2>
           <p>현재 버전의 본 앱은 <strong>회원가입 또는 로그인 기능이 없으며</strong>, 운영자가 운영하는 서버에서 이용자의 개인정보를 수집·저장하지 않습니다. 앱 사용을 위해 이메일, 전화번호 등 개인 식별 정보를 입력할 필요가 없습니다. 향후 서버 연동(백업/동기화 등) 기능이 도입되는 경우, 본 방침을 개정하고 고지한 뒤 적용합니다.</p>
@@ -118,7 +122,7 @@
           <p>This Privacy Policy explains how <strong>leeeo</strong> ("we", "us", "the Operator") handles information in connection with your use of the mobile application <strong>Sangbu-Sangjo (상부상조)</strong> (the "App").</p>
 
           <h2>1. Information We Collect and Who Collects It</h2>
-          <p>The Operator does <strong>not operate a backend server</strong> for this App and does not directly collect personal information from users. Everything you enter is stored only on your device (Section 2). However, the App uses a third-party advertising service (Google AdMob), which may independently collect certain data (Sections 4–5).</p>
+          <p>The Operator does not collect or store your ledger on its servers. The ledger is stored on your device by default, and you can export or transfer a backup (Section 2). Google ML Kit collects information for diagnostics and usage analytics for QR scanning (Section 2). Google AdMob processes information for advertising (Sections 4–5).</p>
 
           <h2>2. Data Stored Locally on Your Device</h2>
           <p>The following data is stored <strong>only on your device</strong> and is never transmitted to any server operated by the Operator:</p>
@@ -126,7 +130,11 @@
             <li><strong>Profile</strong>: a display name (used for greetings — not an account)</li>
             <li><strong>Records</strong>: gift-money transactions (amount, type, date, counterparty name, memo, occasion type), per-counterparty aggregates, and custom categories</li>
           </ul>
-          <div class="callout">⚠️ The current version does not provide cloud backup. <strong>Uninstalling the App permanently deletes this data.</strong></div>
+          <p>When you export a backup, the JSON file contains your ledger. The storage provider or recipient you choose can receive that copy. A backup QR shown on the website also contains a recoverable copy of your ledger. Do not post it publicly or share it with people you do not trust.</p>
+          <p>On Android, the App requests camera access when you choose to scan a backup QR and uses Google ML Kit to read it. Camera frames and decoded QR contents are processed on the device and are not sent to Google servers. ML Kit sends Google data such as the app version and package name, device model and operating system, an app-installation identifier, latency, errors and feature usage events for diagnostics and usage analytics. See <a href="https://developers.google.com/ml-kit/terms">Google ML Kit's privacy information</a> for details.</p>
+          <p>ML Kit diagnostics are encrypted in transit over HTTPS and are not used for advertising. Diagnostics can include scan settings such as image format and resolution, and input and output sizes, but not camera frames or decoded QR contents. See <a href="https://developers.google.com/ml-kit/android-data-disclosure">Google's Android ML Kit data disclosure</a>.</p>
+          <p>The Android notification permission is used to show local reminders for occasions you schedule.</p>
+          <div class="callout">⚠️ The App does not offer cloud backup. Uninstalling the App deletes its local ledger. You can restore a backup you exported separately.</div>
 
           <h2>3. No Account, No Server-Side Collection</h2>
           <p>The current version of the App has <strong>no sign-up or login feature</strong>, and the Operator does not operate a server that collects or stores your personal data. If server-based features (backup/sync) are introduced in the future, this policy will be updated and announced before they apply.</p>
