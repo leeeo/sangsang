@@ -91,7 +91,7 @@ class _QrPainter extends CustomPainter {
     final unit = (size.width / (image.moduleCount + 8)).floorToDouble();
     if (unit < 1) return;
     final offset = ((size.width - unit * image.moduleCount) / 2).floorToDouble();
-    canvas.drawColor(Colors.white, BlendMode.src);
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
     final ink = Paint()..color = Colors.black;
     for (var row = 0; row < image.moduleCount; row++) {
       for (var col = 0; col < image.moduleCount; col++) {
