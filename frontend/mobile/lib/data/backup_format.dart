@@ -4,10 +4,17 @@ import 'dart:typed_data';
 abstract final class BackupFormat {
   static const maxBytes = 8 * 1024 * 1024;
   static const maxRows = 20000;
-  static const tooLarge = '백업 파일은 8MB 이하만 복원할 수 있어요.';
+  static const tooLarge = '백업 파일은 8MB 이하여야 해요.';
   static const invalid = FormatException('올바른 상부상조 JSON 백업 파일이 아니에요.');
   static const _tooDeep = FormatException('백업 파일 구조가 너무 복잡해요.');
   static const _tooMany = FormatException('백업 파일의 항목이 20,000개를 넘어요.');
+
+  static Uint8List encode(Map<String, dynamic> data) {
+    validate(data);
+    final bytes = utf8.encode(jsonEncode(data));
+    if (bytes.length > maxBytes) throw const FormatException(tooLarge);
+    return bytes;
+  }
 
   static Map<String, dynamic> decode(Uint8List bytes) {
     if (bytes.length > maxBytes) throw const FormatException(tooLarge);

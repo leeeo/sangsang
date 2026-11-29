@@ -537,7 +537,7 @@ class LocalStore {
   /// 전체 로컬 데이터를 JSON 직렬화 가능한 Map으로 내보낸다 (백업용).
   /// 사용자 정의 카테고리만 포함(시스템 15종은 DB 생성 시 자동 시드됨).
   Future<Map<String, dynamic>> exportBackup() async =>
-      _exportBackup(await _database);
+      (await _database).transaction(_exportBackup);
 
   Future<Map<String, dynamic>> _exportBackup(DatabaseExecutor db) async {
     return {
@@ -549,6 +549,29 @@ class LocalStore {
       'transactions': await db.query('transactions'),
       'relationships': await db.query('relationships'),
     };
+  }
+
+  /// 백업의 기록 ID로 추가 및 덮어쓰기 예정 건수를 확인한다.
+  Future<({int added, int overwritten})> previewBackup(
+    Map<String, dynamic> data,
+  ) async {
+    final ids = (data['transactions'] as List)
+        .map((row) => (row as Map)['id'] as String)
+        .toSet()
+        .toList();
+    final db = await _database;
+    var overwritten = 0;
+    for (var i = 0; i < ids.length; i += 400) {
+      final group = ids.skip(i).take(400).toList();
+      final result = await db.query(
+        'transactions',
+        columns: ['id'],
+        where: 'id IN (${List.filled(group.length, '?').join(',')})',
+        whereArgs: group,
+      );
+      overwritten += result.length;
+    }
+    return (added: ids.length - overwritten, overwritten: overwritten);
   }
 
   /// 백업 Map을 로컬 DB에 복원한다. 반환값 = 복원된 거래 수.
