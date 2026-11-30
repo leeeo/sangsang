@@ -20,8 +20,15 @@ class _BackupQrDisplayState extends State<BackupQrDisplay> {
   int _index = 0;
   late QrImage _image = _makeImage();
 
-  QrImage _makeImage() =>
-      QrImage(QrCode(payload: QrPayload.fromString(widget.parts[_index])));
+  QrImage _makeImage() {
+    final payload = QrPayload.fromString(widget.parts[_index]);
+    final medium = QrCode(payload: payload);
+    // Released Android readers require full 1,200-character non-final
+    // chunks. Keep the wire format; reduce the symbol size for dense pages.
+    return QrImage(medium.typeNumber <= 25
+        ? medium
+        : QrCode(payload: payload, errorCorrectLevel: QrErrorCorrectLevel.low));
+  }
 
   void _show(int index) => setState(() {
     _index = index;
@@ -34,27 +41,25 @@ class _BackupQrDisplayState extends State<BackupQrDisplay> {
     body: PageBody(
       maxWidth: 640,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         children: [
-          const Text('Android 앱의 기록 보관에서 ‘백업 QR 찍기’를 눌러 주세요.'),
-          const SizedBox(height: 8),
-          const Text('QR에 장부가 들어 있어요. 다른 사람에게 보여주지 마세요.'),
-          const SizedBox(height: 16),
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: Semantics(
-                  image: true,
-                  label: '백업 QR ${_index + 1}번',
-                  child: CustomPaint(painter: _QrPainter(_image)),
-                ),
-              ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Android 앱의 기록 보관에서 ‘백업 QR 찍기’를 눌러 주세요.'),
+                const SizedBox(height: 8),
+                const Text('QR에 장부가 들어 있어요. 다른 사람에게 보여주지 마세요.'),
+                if (widget.parts.length > 1) ...[
+                  const SizedBox(height: 8),
+                  const Text('앱의 읽은 장 수가 늘면 ‘다음’을 눌러 주세요. 안 읽힌 장은 ‘이전’으로 돌아갈 수 있어요.'),
+                ],
+              ],
             ),
           ),
           const SizedBox(height: 12),
-          Center(child: Text('${_index + 1} / ${widget.parts.length}장')),
+          Center(child: Text('백업 QR ${_index + 1} / ${widget.parts.length}장')),
           if (widget.parts.length > 1)
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -71,6 +76,17 @@ class _BackupQrDisplayState extends State<BackupQrDisplay> {
                 ),
               ],
             ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: Semantics(
+                image: true,
+                label: '백업 QR ${_index + 1} / ${widget.parts.length}장',
+                child: CustomPaint(painter: _QrPainter(_image)),
+              ),
+            ),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('닫기'),
