@@ -25,6 +25,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const _markSize = 24.0;
+  static const _markGap = 8.0;
+
   String? _loadError;
   @override
   void initState() {
@@ -64,7 +67,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('상부상조'),
+        title: Row(
+          children: [
+            Image.asset(
+              'assets/brand/home-mark.png',
+              width: _markSize,
+              height: _markSize,
+              excludeFromSemantics: true,
+            ),
+            const SizedBox(width: _markGap),
+            const Flexible(child: Text('상부상조', overflow: TextOverflow.ellipsis)),
+          ],
+        ),
         actions: [
           if (AppConfig.isLocal)
             IconButton(
