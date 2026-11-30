@@ -9,7 +9,7 @@
 
 1. 신고·삭제 대응자와 연락처, 개인정보 문구, CDN 처리/로그 보유·삭제 경계를 승인한다.
    파일럿은 2~3팀부터. 공개 외부 URL을 받지 않고 운영자가 필요 시 신고된 ID를 확인하여 내린다.
-2. 배포용 VM 용량·충돌(특히 `127.0.0.1:8796`)·이미지 보안 및 아키텍처를 확인한다.
+2. 배포용 VM 용량·충돌(특히 `127.0.0.1:18796`)·이미지 보안 및 아키텍처를 확인한다.
    `~/apps/sangsang-invite/`에 이 디렉터리만 복사한다. 공유 VM 작업 잠금 관례와
    배포 가능 시간대를 준수하여 `docker compose up -d --build` 한다. 최초는 `ALLOW_PUBLISH=0`.
    `invitation_data` 볼륨은 민감 자료: 기존 스냅샷·오프사이트 백업 및 로그 수집에서 제외하고 확인한다.
@@ -23,7 +23,7 @@
 
    ```yaml
    - hostname: invite.leeeo.app
-     service: http://127.0.0.1:8796
+     service: http://127.0.0.1:18796
    ```
 
 5. `frontend/mobile/deploy/web/DEPLOY.md`의 정적 앱 배포 전에 기존 `nginx.conf`의
