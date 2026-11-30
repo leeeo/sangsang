@@ -15,6 +15,7 @@ import '../../data/backup_qr.dart';
 import '../../data/local_store.dart';
 import '../../data/reception_store.dart';
 import '../../widgets/app_shell.dart';
+import '../../widgets/text_share_dialog.dart';
 import '../backup/backup_qr_screen.dart';
 
 class ReceptionScreen extends StatefulWidget {
@@ -993,6 +994,29 @@ class _ReceptionScreenState extends State<ReceptionScreen>
             )
             .toList(),
       ),
+      if (s.entries.isNotEmpty &&
+          s.missingAmounts.isEmpty &&
+          s.uncheckedCount == 0)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: _busy
+                ? null
+                : () => _run(() async {
+                    if (!await _authorize() || !mounted || _locked) return;
+                    final total = s.totalsByMethod.values.fold(0, (a, b) => a + b);
+                    await showTextShareDialog(
+                      context,
+                      text: settlementShareText(
+                        count: s.entries.length,
+                        total: NumberFormat('#,##0', 'ko_KR').format(total),
+                      ),
+                    );
+                  }),
+            icon: const Icon(Icons.share_outlined),
+            label: const Text('정산 요약 공유'),
+          ),
+        ),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         title: const Text('금액 미입력만 보기'),
