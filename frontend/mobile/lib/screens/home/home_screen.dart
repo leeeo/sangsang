@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:leeeo_ads/leeeo_ads.dart';
@@ -147,6 +148,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     await Navigator.pushNamed(context, '/reception');
                     if (mounted) await _refresh();
                   },
+                )),
+              if (kIsWeb && AppConfig.isLocal)
+                Card(child: ListTile(
+                  leading: const Icon(Icons.mail_outline),
+                  title: const Text('모바일 청첩장'),
+                  subtitle: const Text('예식 링크 만들기 · 로컬 하객 명단과 감사 인사'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pushNamed(context, '/invitation'),
                 )),
               const AndroidAppCard(),
               Row(

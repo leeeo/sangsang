@@ -28,6 +28,7 @@ import 'screens/relationships/relationship_list_screen.dart';
 import 'screens/analytics/analytics_screen.dart';
 import 'screens/settings/settings_screen.dart';
 import 'screens/reception/reception_screen.dart';
+import 'screens/invitation/invitation_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -163,6 +164,8 @@ class _SangbuSangjoAppState extends State<SangbuSangjoApp> {
         '/backup': (_) => const BackupScreen(),
         '/settings': (_) => const SettingsScreen(),
         '/reception': (_) => const ReceptionScreen(),
+        if (kIsWeb && AppConfig.isLocal)
+          '/invitation': (_) => const InvitationScreen(),
       },
     );
   }

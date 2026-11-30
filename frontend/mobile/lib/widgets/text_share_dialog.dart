@@ -16,16 +16,18 @@ Future<void> showTextShareDialog(
   BuildContext context, {
   required String text,
   bool publicLink = false,
+  String? customTitle,
 }) => showDialog<void>(
   context: context,
-  builder: (_) => _TextShareDialog(text: text, publicLink: publicLink),
+  builder: (_) => _TextShareDialog(text: text, publicLink: publicLink, customTitle: customTitle),
 );
 
 class _TextShareDialog extends StatefulWidget {
-  const _TextShareDialog({required this.text, required this.publicLink});
+  const _TextShareDialog({required this.text, required this.publicLink, this.customTitle});
 
   final String text;
   final bool publicLink;
+  final String? customTitle;
 
   @override
   State<_TextShareDialog> createState() => _TextShareDialogState();
@@ -93,13 +95,15 @@ class _TextShareDialogState extends State<_TextShareDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: Text(widget.publicLink ? '앱 링크 공유' : '정산 요약 공유'),
+    title: Text(widget.customTitle ?? (widget.publicLink ? '앱 링크 공유' : '정산 요약 공유')),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (!widget.publicLink) const Text('건수와 전체 합계만 보냅니다. 받는 사람을 확인하세요.'),
-        if (!widget.publicLink) const SizedBox(height: 12),
+        if (!widget.publicLink && widget.customTitle == null) ...[
+          const Text('건수와 전체 합계만 보냅니다. 받는 사람을 확인하세요.'),
+          const SizedBox(height: 12),
+        ],
         SelectableText(widget.text),
         if (_message != null) ...[
           const SizedBox(height: 12),

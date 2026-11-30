@@ -30,6 +30,7 @@ class ReceptionEntry {
     this.amount,
     this.checkedByTwo = false,
     this.sourceId,
+    this.weddingGuestId,
   });
 
   final int number;
@@ -44,6 +45,7 @@ class ReceptionEntry {
   int? amount;
   bool checkedByTwo;
   final String? sourceId;
+  String? weddingGuestId;
 
   Map<String, dynamic> toJson() => {
     'number': number,
@@ -58,6 +60,7 @@ class ReceptionEntry {
     'amount': amount,
     'checkedByTwo': checkedByTwo,
     'sourceId': sourceId,
+    if (weddingGuestId != null) 'weddingGuestId': weddingGuestId,
   };
 
   factory ReceptionEntry.fromJson(Map<String, dynamic> j) => ReceptionEntry(
@@ -73,6 +76,7 @@ class ReceptionEntry {
     amount: j['amount'] as int?,
     checkedByTwo: j['checkedByTwo'] as bool,
     sourceId: j['sourceId'] as String?,
+    weddingGuestId: j['weddingGuestId'] as String?,
   );
 }
 
@@ -98,6 +102,7 @@ class ReceptionSession {
     required this.salt,
     required this.pinHash,
     this.nextNumber = 1,
+    this.weddingEventId,
   });
 
   final String id;
@@ -108,6 +113,7 @@ class ReceptionSession {
   final String salt;
   final String pinHash;
   int nextNumber;
+  String? weddingEventId;
   final List<ReceptionEntry> entries = [];
   final List<ReceptionHandover> handovers = [];
   final List<String> groups = ['친구', '직장', '친척', '가족', '지인'];
@@ -200,6 +206,7 @@ class ReceptionSession {
     String memo = '',
     int? amount,
     String? sourceId,
+    String? weddingGuestId,
   }) {
     if (adults < 0 ||
         children < 0 ||
@@ -211,6 +218,11 @@ class ReceptionSession {
     }
     if (sourceId != null && entries.any((e) => e.sourceId == sourceId)) {
       throw const FormatException('이미 불러온 이체 기록이에요.');
+    }
+    if (weddingGuestId != null &&
+        (weddingEventId == null ||
+            entries.any((e) => e.weddingGuestId == weddingGuestId))) {
+      throw const FormatException('이 하객은 이미 접수했거나 명단이 바뀌었어요.');
     }
     final entry = ReceptionEntry(
       number: nextNumber++,
@@ -224,6 +236,7 @@ class ReceptionSession {
       memo: memo.trim(),
       amount: amount,
       sourceId: sourceId,
+      weddingGuestId: weddingGuestId,
     );
     entries.add(entry);
     return entry;
@@ -251,6 +264,7 @@ class ReceptionSession {
     if (entry.method == ReceptionMethod.proxy && name.trim().isEmpty) {
       throw const FormatException('대리 봉투의 보낸 사람은 비워 둘 수 없어요.');
     }
+    if (entry.name != name.trim()) entry.weddingGuestId = null;
     entry.name = name.trim();
     entry.group = group.trim().isEmpty ? '지인' : group.trim();
     entry.adults = adults;
@@ -383,6 +397,7 @@ class ReceptionSession {
     'salt': salt,
     'pinHash': pinHash,
     'nextNumber': nextNumber,
+    if (weddingEventId != null) 'weddingEventId': weddingEventId,
     'groups': groups,
     'entries': entries.map((e) => e.toJson()).toList(),
     'handovers': handovers.map((h) => h.toJson()).toList(),
@@ -398,6 +413,7 @@ class ReceptionSession {
       salt: j['salt'] as String,
       pinHash: j['pinHash'] as String,
       nextNumber: j['nextNumber'] as int,
+      weddingEventId: j['weddingEventId'] as String?,
     );
     session.groups
       ..clear()
