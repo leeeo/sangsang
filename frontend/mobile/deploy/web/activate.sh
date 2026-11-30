@@ -17,6 +17,11 @@ tar -xf "$archive" -C "$stage"
 test -f "$stage/index.html"
 printf '%s  %s/main.dart.js\n' "$bundle_sha" "$stage" | sha256sum -c -
 
+# The nginx worker cannot traverse mktemp's private directory. Explicitly
+# publish only these verified static assets, regardless of the caller's umask.
+find "$stage" -type d -exec chmod 0755 {} +
+find "$stage" -type f -exec chmod 0644 {} +
+
 previous="${stage/html.new./html.old.}"
 mv html "$previous"
 if mv "$stage" html &&

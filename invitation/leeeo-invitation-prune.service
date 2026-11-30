@@ -1,0 +1,8 @@
+[Unit]
+Description=Remove expired Sangsang wedding invitations
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/sangsang-invite
+ExecStart=/usr/bin/docker compose exec -T invitation python3 app.py prune
+TimeoutStartSec=30
