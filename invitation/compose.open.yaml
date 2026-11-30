@@ -1,0 +1,4 @@
+services:
+  invitation:
+    environment:
+      ALLOW_PUBLISH: "1"

@@ -33,20 +33,22 @@
    로 배포판을 빌드하고 기존 활성화 절차를 따른다. 카카오 키는 없어도 된다. APK/AAB는 만들지 않는다.
 6. 새 호스트에서 CORS, HTTPS, 주요 헤더, 미등록 경로 404, Cache-Status, 미승인 발행 실패,
    운영 프록시의 비밀/본문 미기록, 온전한 사진 만료·삭제, DNS/기존 앱 정상 동작까지 확인한다.
-   선행 조건이 모두 맞으면 운영자만 `ALLOW_PUBLISH=1`로 해당 서비스 재생성 후, 비공개
+   선행 조건이 모두 맞으면 `docker compose -f compose.yaml -f compose.open.yaml up -d --no-build invitation`
+   으로 검사한 이미지의 초대 발행만 활성화한 뒤, 운영자가 비공개
    터미널에서 `docker compose exec -T invitation python3 app.py issue`로 발행 코드를 발급한다.
    14일 이내 1장 발행. 실제 코드/삭제 자격을 CI, 산출물, 채팅 로그 등에 넣지 않는다.
    합성 1건을 먼저 확인하고 제거한 뒤, 합의한 부부에게만 발급한다.
 
 ## 운영·되돌리기
 
-- 새 발행만 닫을 때: `ALLOW_PUBLISH=0`으로 해당 Compose 서비스만 재생성.
+- 새 발행만 닫을 때: `docker compose -f compose.yaml up -d --no-build --force-recreate invitation`.
   기존 열람·만료·삭제·정리 타이머는 유지한다.
 - 신고/기기 상실의 경우: 소유 및 신고 정책 확인 후 `docker compose exec -T invitation python3 app.py revoke <id>`.
   삭제된 페이지/사진의 공개 재조회 실패를 확인한다. 브라우저나 채팅에 전달된 사본은 회수할 수 없다.
 - 웹 에디터만 복원할 때: 기존 앱 문서대로 이전 `html`을 복원하고 앱 컨테이너만 재시작.
   새 발행은 닫고 기존 부부 삭제는 안내/운영자가 처리한다.
 - 새 호스트를 중단할 때: 새 코드를 발급하지 않고 후속 공지를 거친 뒤 승인 절차로 라우트만 회수한다.
+  이번 CNAME만 제거하고 `bash ~/apps/sangsang/tunnel-invite.sh rollback`을 실행한다.
   기존 앱·장부·별도 볼륨을 삭제하지 않는다. 공유 자료는 보존 목적으로 재백업하지 않는다.
 - 앱은 `REMOTE_ADDR`만 보고 클라이언트 제출 헤더를 신뢰하지 않는다. 터널/NAT 환경에서
   모든 방문자가 공유 게이트웨이 한도(분당 발행/삭제 12, 열람·자산 240)를 공유할 수 있다.
