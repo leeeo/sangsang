@@ -1,9 +1,9 @@
 # 상부상조 청첩장 웹 파일럿
 
-**아직 운영 적용 금지.** 장부 호스트는 `sangsang.leeeo.app`에 둔다. 청첩장은
+**운영은 승인된 초대제 파일럿으로만 제공한다.** 장부 호스트는 `sangsang.leeeo.app`에 둔다. 청첩장은
 `invite.leeeo.app`에만 둔다. 다중 앱 방문자 수집기를 건너뛰고 지금 터널에서
 전용 loopback 서비스로 직접 보내면 링크 경로·리퍼러·IP가 우리 수집기에 들어가지 않는다.
-터널 설정 파일은 이 작업에서 수정하지 않는다.
+새 호스트를 처음 붙이거나 되돌릴 때만 아래의 전용 터널 스크립트를 사용한다.
 
 ## 운영 담당자 준비
 
@@ -14,11 +14,13 @@
    공유 VM 잠금 아래 빌드를 수행하며 전체 이미지의 Trivy Critical/High가 모두 0이어야 한다.
    검사한 동일 이미지로만 `docker compose up -d --no-build` 한다. 최초는 `ALLOW_PUBLISH=0`.
    `invitation_data` 볼륨은 민감 자료: 기존 스냅샷·오프사이트 백업 및 로그 수집에서 제외하고 확인한다.
-3. 권한이 정해진 VM 작업 스케줄러에서 `15 * * * * cd /home/leeeo/apps/sangsang-invite && docker compose exec -T invitation python3 app.py prune`
-   을 1시간에 한 번 실행한다. 만료 즉시 HTML/사진 열람이 차단되고, 실제 삭제는 다음 정상 예약 실행에서 한다.
+3. `leeeo-invitation-prune.service`와 `.timer`를 VM 사용자 systemd에 설치하고 타이머를 활성화한다.
+   매시 15분 실행한다. 만료 즉시 HTML/사진 열람이 차단되고, 실제 삭제는 다음 정상 예약 실행에서 한다.
    실패 감시는 비식별 상태/종료 코드만 남긴다. `/health`는 프로세스만 확인한다.
-4. **도메인과 터널을 변경할 별도 승인 후**에만 아래 호스트를 `leeeo-company/deploy/cloudflared/config.yml`의
-   마지막 `http_status:404` 위에 추가한다. 공식 기존 배포 절차에 따라 DNS/TLS와 타 서비스 불변을 확인한다.
+4. **도메인과 터널을 변경할 별도 승인 후**에만 `bash ~/apps/sangsang/tunnel-invite.sh apply`로
+   실제 VM 구성의 마지막 `http_status:404` 위에 아래 호스트를 추가한다. 스크립트는 기존 전체 호스트의
+   HTTP 코드가 재시작 60초 후에도 같은지 확인하고, 불일치하면 한 번 더 60초 기다린 뒤 판정한다.
+   비교가 통과한 뒤에만 `tunnel route dns leeeo-vm invite.leeeo.app`으로 DNS를 추가한다.
    Cloudflare에서 호스트 전체 캐시 우회(HTML·미디어 포함) 및 HTTP→HTTPS를 확인하고,
    쿼리·경로·접근 토큰이 분석/로그/알림에 남지 않도록 운영 설정을 확인한다.
 
