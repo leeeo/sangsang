@@ -14,6 +14,8 @@ import '../../data/backup_format.dart';
 import '../../data/backup_qr.dart';
 import '../../data/local_store.dart';
 import '../../data/reception_store.dart';
+import '../../data/reception_wedding.dart';
+import '../../data/wedding_guests.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/text_share_dialog.dart';
 import '../backup/backup_qr_screen.dart';
@@ -50,6 +52,7 @@ class _ReceptionScreenState extends State<ReceptionScreen>
   bool _onlyMissingNames = false;
   bool _onlyMissingAmounts = false;
   bool _undoAvailable = false;
+  WeddingGuest? _invited;
 
   @override
   void initState() {
@@ -240,6 +243,7 @@ class _ReceptionScreenState extends State<ReceptionScreen>
         method: _method,
         bearer: _bearer.text,
         memo: _memo.text,
+        weddingGuestId: _invited?.name == _name.text.trim() ? _invited?.id : null,
       ),
     );
     _name.clear();
@@ -251,9 +255,49 @@ class _ReceptionScreenState extends State<ReceptionScreen>
         _children = 0;
         _method = ReceptionMethod.envelope;
         _undoAvailable = true;
+        _invited = null;
       });
     }
     _snack('#$number 저장했어요.');
+  }
+
+  Future<void> _pickInvited() async {
+    final guests = await WeddingGuests.load();
+    final session = _session!;
+    if (!mounted) return;
+    if (session.weddingEventId != null && session.weddingEventId != guests.eventId) {
+      throw const FormatException('이 축의대에 연결한 예식이 달라요. 기존 접수는 그대로 두었어요.');
+    }
+    final done = session.entries.map((entry) => entry.weddingGuestId).toSet();
+    final rows = guests.rows.indexed.where((entry) =>
+      entry.$2.side == session.side && !done.contains(entry.$2.id)).toList();
+    if (rows.isEmpty) {
+      throw const FormatException('아직 접수하지 않은 이쪽 하객이 없어요. 이름을 직접 적을 수 있어요.');
+    }
+    final selected = await showDialog<WeddingGuest>(context: context, builder: (_) =>
+      _InvitedPicker(rows: rows));
+    if (selected == null || !mounted || _locked) return;
+    if (session.weddingEventId == null) {
+      if (!await _confirm('이 축의대에 명단을 연결할까요?',
+          '${session.side} 하객을 선택해 접수할 수 있어요. 명단을 연결해도 접수·식권·금액을 자동 입력하지 않아요.',
+          '연결') || !mounted || _locked) {
+        return;
+      }
+      await _change((desk) => desk.weddingEventId = guests.eventId);
+    }
+    if (!mounted || _locked) return;
+    setState(() {
+      _invited = selected;
+      _name.text = selected.name;
+    });
+  }
+
+  Future<void> _syncThanks() async {
+    if (!await _authorize() || !mounted || _locked) return;
+    final guests = await WeddingGuests.load();
+    final count = updateWeddingThanks(_session!, guests);
+    await guests.save();
+    _snack('감사 목록에 새 하객 $count명을 반영했어요. 금액은 전송하지 않았어요.');
   }
 
   Future<void> _editReceipt(ReceptionEntry entry) async {
@@ -846,8 +890,20 @@ class _ReceptionScreenState extends State<ReceptionScreen>
             ),
             const Text('번호를 봉투에 적어 주세요. 이체 기록도 접수 번호를 받아요.'),
             const SizedBox(height: 12),
+            if (kIsWeb)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _run(_pickInvited),
+                  icon: const Icon(Icons.people_outline),
+                  label: Text(_invited == null ? '초대 명단에서 선택' : '선택한 하객: ${_invited!.name}'),
+                ),
+              ),
             TextField(
               controller: _name,
+              onChanged: (_) {
+                if (_invited != null) setState(() => _invited = null);
+              },
               maxLength: 100,
               decoration: const InputDecoration(
                 labelText: '보낸 사람 (선택 · 나중에 보완)',
@@ -1095,6 +1151,12 @@ class _ReceptionScreenState extends State<ReceptionScreen>
         () => _run(() => _export('ledger')),
         icon: Icons.playlist_add,
       ),
+      if (kIsWeb && s.weddingEventId != null)
+        _button(
+          '확인된 하객을 로컬 감사 목록에 반영',
+          () => _run(_syncThanks),
+          icon: Icons.checklist_outlined,
+        ),
       const Divider(),
       _button(
         '사전 송금 명단 추가 (JSON)',
@@ -1127,6 +1189,45 @@ class _ReceptionScreenState extends State<ReceptionScreen>
       ),
     ],
   );
+}
+
+class _InvitedPicker extends StatefulWidget {
+  const _InvitedPicker({required this.rows});
+  final List<(int, WeddingGuest)> rows;
+
+  @override
+  State<_InvitedPicker> createState() => _InvitedPickerState();
+}
+
+class _InvitedPickerState extends State<_InvitedPicker> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = widget.rows.where((row) =>
+      row.$2.name.toLowerCase().contains(_query)).toList();
+    return AlertDialog(
+      title: const Text('이쪽 초대 명단에서 선택'),
+      content: SizedBox(width: 400, height: 290, child: Column(children: [
+        TextField(
+          autofocus: true,
+          decoration: const InputDecoration(labelText: '이름 검색'),
+          onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
+        ),
+        Expanded(child: rows.isEmpty
+          ? const Center(child: Text('일치하는 하객이 없어요.'))
+          : ListView.builder(itemCount: rows.length, itemBuilder: (context, index) {
+            final (i, row) = rows[index];
+            return ListTile(
+              title: Text('${row.name} #${i + 1}'),
+              subtitle: Text(row.reply.label),
+              onTap: () => Navigator.pop(context, row),
+            );
+          })),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('취소'))],
+    );
+  }
 }
 
 class _PinDialog extends StatefulWidget {
