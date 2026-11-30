@@ -26,3 +26,16 @@ ssh leeeo-vm "cd ~/apps/sangsang-web && bash activate.sh sangsang-$release.tar $
 - 광고(AdMob)는 웹에서 동작하지 않는다(코드가 웹에서 no-op).
 - 백업 내보내기는 파일 내려받기, 가져오기는 파일 선택(내용만 읽음)으로 동작한다.
 - 브라우저 저장소를 지우거나 다른 브라우저·기기에서 열면 데이터가 보이지 않는다. 백업 JSON으로 옮긴다.
+
+## 카카오톡 링크 공유 (선택)
+
+위 기본 빌드는 키가 없어 SDK를 불러오지 않는다. 시스템 공유나 복사를 사용한다.
+Android는 키 없이 시스템 공유 창에서 카카오톡 등 설치한 앱을 고른다.
+축의대 정산은 건수·전체 합계만 미리 보여 주고, 플랫폼과 관계없이 SDK에 넣지 않는다.
+
+웹의 **앱 링크 공유**에 전용 버튼을 붙이는 별도 검증 빌드만
+`--dart-define=KAKAO_JAVASCRIPT_KEY=<Bitwarden에서 공급>`을 추가한다.
+JavaScript 키는 공개 웹 빌드에서 보이는 플랫폼 식별자이며, REST API 키/Client Secret을 절대 여기에 넣지 않는다.
+Kakao Developers의 JavaScript 키에 실행 도메인을, 제품 링크에 링크 도착 도메인을 등록한다.
+현재 운영 CSP는 Kakao SDK를 차단한다. 키 적용 전 스테이징에서 SDK와 공유 팝업의 네트워크를 확인하고,
+필요한 출처만 CSP에 추가하는 설정 변경을 별도 검증한다. 키 없는 기본 배포에서 운영 CSP는 변경하지 않는다.
