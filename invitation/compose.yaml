@@ -17,3 +17,8 @@ services:
     pids_limit: 32
 volumes:
   invitation_data:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.16.218.0/28

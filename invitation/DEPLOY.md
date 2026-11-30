@@ -10,10 +10,11 @@
 1. 신고·삭제 대응자와 연락처, 개인정보 문구, CDN 처리/로그 보유·삭제 경계를 승인한다.
    파일럿은 2~3팀부터. 공개 외부 URL을 받지 않고 운영자가 필요 시 신고된 ID를 확인하여 내린다.
 2. 배포용 VM 용량·충돌(특히 `127.0.0.1:18796`)·이미지 보안 및 아키텍처를 확인한다.
-   `~/apps/sangsang-invite/`에 이 디렉터리만 복사한다. 공유 VM 작업 잠금 관례와
-   배포 가능 시간대를 준수하여 `docker compose up -d --build` 한다. 최초는 `ALLOW_PUBLISH=0`.
+   `~/apps/sangsang-invite/`에 이 디렉터리만 복사한다. `bash prepare-vm.sh`가
+   공유 VM 잠금 아래 빌드를 수행하며 전체 이미지의 Trivy Critical/High가 모두 0이어야 한다.
+   검사한 동일 이미지로만 `docker compose up -d --no-build` 한다. 최초는 `ALLOW_PUBLISH=0`.
    `invitation_data` 볼륨은 민감 자료: 기존 스냅샷·오프사이트 백업 및 로그 수집에서 제외하고 확인한다.
-3. 권한이 정해진 VM 작업 스케줄러에서 `15 * * * * cd /home/leeeo/apps/sangsang-invite && docker compose exec -T invitation python app.py prune`
+3. 권한이 정해진 VM 작업 스케줄러에서 `15 * * * * cd /home/leeeo/apps/sangsang-invite && docker compose exec -T invitation python3 app.py prune`
    을 1시간에 한 번 실행한다. 만료 즉시 HTML/사진 열람이 차단되고, 실제 삭제는 다음 정상 예약 실행에서 한다.
    실패 감시는 비식별 상태/종료 코드만 남긴다. `/health`는 프로세스만 확인한다.
 4. **도메인과 터널을 변경할 별도 승인 후**에만 아래 호스트를 `leeeo-company/deploy/cloudflared/config.yml`의
@@ -33,7 +34,7 @@
 6. 새 호스트에서 CORS, HTTPS, 주요 헤더, 미등록 경로 404, Cache-Status, 미승인 발행 실패,
    운영 프록시의 비밀/본문 미기록, 온전한 사진 만료·삭제, DNS/기존 앱 정상 동작까지 확인한다.
    선행 조건이 모두 맞으면 운영자만 `ALLOW_PUBLISH=1`로 해당 서비스 재생성 후, 비공개
-   터미널에서 `docker compose exec -T invitation python app.py issue`로 발행 코드를 발급한다.
+   터미널에서 `docker compose exec -T invitation python3 app.py issue`로 발행 코드를 발급한다.
    14일 이내 1장 발행. 실제 코드/삭제 자격을 CI, 산출물, 채팅 로그 등에 넣지 않는다.
    합성 1건을 먼저 확인하고 제거한 뒤, 합의한 부부에게만 발급한다.
 
@@ -41,7 +42,7 @@
 
 - 새 발행만 닫을 때: `ALLOW_PUBLISH=0`으로 해당 Compose 서비스만 재생성.
   기존 열람·만료·삭제·정리 타이머는 유지한다.
-- 신고/기기 상실의 경우: 소유 및 신고 정책 확인 후 `docker compose exec -T invitation python app.py revoke <id>`.
+- 신고/기기 상실의 경우: 소유 및 신고 정책 확인 후 `docker compose exec -T invitation python3 app.py revoke <id>`.
   삭제된 페이지/사진의 공개 재조회 실패를 확인한다. 브라우저나 채팅에 전달된 사본은 회수할 수 없다.
 - 웹 에디터만 복원할 때: 기존 앱 문서대로 이전 `html`을 복원하고 앱 컨테이너만 재시작.
   새 발행은 닫고 기존 부부 삭제는 안내/운영자가 처리한다.
