@@ -46,6 +46,14 @@ class _Records extends TransactionProvider {
   Completer<void> submitted = Completer<void>();
 
   @override
+  Future<void> fetchTransactions({
+    int skip = 0,
+    int limit = 20,
+    String? type,
+    bool append = false,
+  }) async {}
+
+  @override
   Future<bool> createTransaction({
     required String categoryId,
     required double amount,

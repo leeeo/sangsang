@@ -22,9 +22,17 @@ class RelationshipProvider extends ChangeNotifier {
       if (AppConfig.isLocal) {
         raw = await LocalStore.instance.listRelationships(limit: -1);
       } else {
-        final res = await apiClient.dio
-            .get('/relationships/', queryParameters: {'limit': 50});
-        raw = res.data as List;
+        raw = [];
+        const pageSize = 100;
+        for (var skip = 0; ; skip += pageSize) {
+          final res = await apiClient.dio.get(
+            '/relationships/',
+            queryParameters: {'limit': pageSize, 'skip': skip},
+          );
+          final page = res.data as List;
+          raw.addAll(page);
+          if (page.length < pageSize) break;
+        }
       }
       _items = raw.map((e) => Relationship.fromJson(e)).toList();
     } catch (_) {

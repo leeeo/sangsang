@@ -37,14 +37,38 @@ class TransactionProvider extends ChangeNotifier {
     try {
       final Map<String, dynamic> raw;
       if (AppConfig.isLocal) {
-        raw = await LocalStore.instance
-            .listTransactions(skip: skip, limit: limit, type: type);
+        raw = await LocalStore.instance.listTransactions(
+          skip: skip,
+          limit: limit,
+          type: type,
+        );
       } else {
-        final params = <String, dynamic>{'skip': skip, 'limit': limit};
-        if (type != null) params['type'] = type;
-        final res =
-            await apiClient.dio.get('/transactions/', queryParameters: params);
-        raw = res.data;
+        final params = <String, dynamic>{
+          'skip': skip,
+          'limit': limit == -1 ? 100 : limit,
+          'type': ?type,
+        };
+        final res = await apiClient.dio.get(
+          '/transactions/',
+          queryParameters: params,
+        );
+        final page = res.data as Map<String, dynamic>;
+        if (limit == -1) {
+          final all = <dynamic>[...page['items'] as List];
+          final total = page['total'] as int;
+          while (all.length < total && requestId == _requestId) {
+            final next = await apiClient.dio.get(
+              '/transactions/',
+              queryParameters: {...params, 'skip': skip + all.length},
+            );
+            final items = next.data['items'] as List;
+            if (items.isEmpty) break;
+            all.addAll(items);
+          }
+          raw = {...page, 'items': all};
+        } else {
+          raw = page;
+        }
       }
       final data = TransactionListResponse.fromJson(raw);
       if (requestId != _requestId) return;
@@ -67,7 +91,12 @@ class TransactionProvider extends ChangeNotifier {
 
   Future<void> loadMore() async {
     if (_isLoading || _isLoadingMore || !hasMore) return;
-    await fetchTransactions(skip: _items.length, limit: _pageSize, type: _type, append: true);
+    await fetchTransactions(
+      skip: _items.length,
+      limit: _pageSize,
+      type: _type,
+      append: true,
+    );
   }
 
   Future<bool> createTransaction({
@@ -91,16 +120,20 @@ class TransactionProvider extends ChangeNotifier {
           eventType: eventType,
         );
       } else {
-        await apiClient.dio.post('/transactions/', data: {
-          'category_id': categoryId,
-          'amount': amount,
-          'type': type,
-          'transaction_date': transactionDate,
-          if (counterpartyName != null && counterpartyName.isNotEmpty)
-            'counterparty_name': counterpartyName,
-          if (memo != null && memo.isNotEmpty) 'memo': memo,
-          if (eventType != null && eventType.isNotEmpty) 'event_type': eventType,
-        });
+        await apiClient.dio.post(
+          '/transactions/',
+          data: {
+            'category_id': categoryId,
+            'amount': amount,
+            'type': type,
+            'transaction_date': transactionDate,
+            if (counterpartyName != null && counterpartyName.isNotEmpty)
+              'counterparty_name': counterpartyName,
+            if (memo != null && memo.isNotEmpty) 'memo': memo,
+            if (eventType != null && eventType.isNotEmpty)
+              'event_type': eventType,
+          },
+        );
       }
       await refresh();
       return true;
