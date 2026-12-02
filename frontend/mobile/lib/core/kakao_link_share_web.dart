@@ -4,7 +4,15 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 const _appKey = String.fromEnvironment('KAKAO_JAVASCRIPT_KEY');
+const _enabled = bool.fromEnvironment('KAKAO_LINK_SHARE_ENABLED');
 const _publicLink = 'https://sangsang.leeeo.app/';
+
+// The KakaoTalk in-app browser forces the SDK's native-app path even with
+// throughTalk off. Keep the ordinary system share/copy options there instead.
+bool get _configured =>
+    _enabled &&
+    _appKey.trim().isNotEmpty &&
+    !web.window.navigator.userAgent.toLowerCase().contains('kakaotalk');
 
 @JS('Kakao')
 external _Kakao? get _kakao;
@@ -37,7 +45,7 @@ Future<bool> tryWebTextShare(String text) async {
 }
 
 Future<bool> prepareKakaoLink() async {
-  if (_appKey.isEmpty) return false;
+  if (!_configured) return false;
   final ready = await (_loading ??= _load());
   if (!ready) _loading = null;
   return ready;
@@ -77,13 +85,14 @@ Future<bool> _load() async {
 /// Called directly from a button gesture. Only the fixed public link leaves
 /// this app via the SDK; it cannot accept a ledger object or user-supplied text.
 bool openKakaoLink() {
-  if (_appKey.isEmpty) return false;
+  if (!_configured) return false;
   try {
     final sdk = _kakao;
     if (sdk == null || !sdk.isInitialized()) return false;
     sdk.share.sendDefault(
       {
             'objectType': 'text',
+            'throughTalk': false,
             'text': '상부상조 — 경조사비 기록장',
             'link': {'webUrl': _publicLink, 'mobileWebUrl': _publicLink},
           }.jsify()
