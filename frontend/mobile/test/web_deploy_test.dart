@@ -57,7 +57,7 @@ void main() {
     expect(result.exitCode, 0, reason: '${result.stderr}');
     final baseline = _read('deploy/web/nginx.conf');
     const sdk = ' https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js';
-    const popup = ' https://sharer.kakao.com/picker/link';
+    const popup = ' https://sharer.kakao.com/picker/link https://accounts.kakao.com/login';
     final active = _read(rendered);
     expect(baseline, isNot(contains('kakao')));
     expect(sdk.allMatches(active).length, 4);
