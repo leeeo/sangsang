@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../models/analytics.dart';
 import 'backup_format.dart';
 import 'ledger_import.dart';
 import 'ledger_import_undo.dart';
@@ -434,26 +435,28 @@ class LocalStore {
     final m = month ?? now.month;
     final ym = '$y-${m.toString().padLeft(2, '0')}';
     final db = await _database;
-    final row = (await db.rawQuery('''
+    final rows = await db.rawQuery('''
       SELECT
-        COALESCE(SUM(CASE WHEN type = 'income' THEN amount END), 0) AS income,
-        COALESCE(SUM(CASE WHEN type = 'expense' THEN amount END), 0) AS expense,
-        COALESCE(SUM(CASE WHEN type = 'income' THEN 1 ELSE 0 END), 0) AS income_count,
-        COALESCE(SUM(CASE WHEN type = 'expense' THEN 1 ELSE 0 END), 0) AS expense_count
+        type, counterparty_name, amount
       FROM transactions
       WHERE substr(transaction_date, 1, 7) = ?
-    ''', [ym]))
-        .first;
-    final income = (row['income'] as num).toDouble();
-    final expense = (row['expense'] as num).toDouble();
+    ''', [ym]);
+    final received = rows.where((row) => row['type'] == 'income').toList();
+    final sent = rows.where((row) => row['type'] == 'expense').toList();
+    double total(List<Map<String, Object?>> entries) =>
+        entries.fold(0.0, (sum, row) => sum + (row['amount'] as num));
+    final income = total(received);
+    final expense = total(sent);
     return {
       'year': y,
       'month': m,
       'income': income,
       'expense': expense,
       'balance': income - expense,
-      'income_count': (row['income_count'] as num).toInt(),
-      'expense_count': (row['expense_count'] as num).toInt(),
+      'income_count': received.length,
+      'expense_count': sent.length,
+      'received_people': MonthPeople.summarize(received),
+      'sent_people': MonthPeople.summarize(sent),
     };
   }
 

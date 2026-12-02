@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../models/transaction.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../widgets/app_shell.dart';
@@ -46,15 +47,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
           _eventType != null ||
           !DateUtils.isSameDay(_date, _initialDate));
 
-  static const _eventTypes = {
-    '': '선택 안 함',
-    'wedding': '결혼식',
-    'funeral': '장례식',
-    'birthday': '생일',
-    'baby': '돌잔치',
-    'housewarming': '집들이',
-    'other': '기타',
-  };
+  static const _eventTypes = transactionEvents;
 
   @override
   void initState() {

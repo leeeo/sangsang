@@ -1,3 +1,44 @@
+import 'person_history.dart';
+
+typedef MonthPersonAmount = ({String name, double amount});
+
+class MonthPeople {
+  final List<MonthPersonAmount> preview;
+  final int others;
+  final int unnamed;
+
+  const MonthPeople(this.preview, this.others, this.unnamed);
+
+  static MonthPeople summarize(Iterable<Map<String, Object?>> rows) {
+    final amounts = <String, double>{};
+    var unnamed = 0;
+    for (final row in rows) {
+      final name = normalizePersonName(
+        row['counterparty_name'] as String? ?? '',
+      );
+      if (name.isEmpty) {
+        unnamed++;
+      } else {
+        amounts.update(
+          name,
+          (sum) => sum + (row['amount'] as num),
+          ifAbsent: () => (row['amount'] as num).toDouble(),
+        );
+      }
+    }
+    final sorted = amounts.entries.toList()
+      ..sort((a, b) {
+        final amount = b.value.compareTo(a.value);
+        return amount == 0 ? a.key.compareTo(b.key) : amount;
+      });
+    return MonthPeople(
+      [for (final item in sorted.take(3)) (name: item.key, amount: item.value)],
+      sorted.length > 3 ? sorted.length - 3 : 0,
+      unnamed,
+    );
+  }
+}
+
 class AnalyticsSummary {
   final int year;
   final int month;
@@ -6,6 +47,8 @@ class AnalyticsSummary {
   final double balance;
   final int incomeCount;
   final int expenseCount;
+  final MonthPeople? receivedPeople;
+  final MonthPeople? sentPeople;
 
   AnalyticsSummary({
     required this.year,
@@ -15,9 +58,12 @@ class AnalyticsSummary {
     required this.balance,
     required this.incomeCount,
     required this.expenseCount,
+    this.receivedPeople,
+    this.sentPeople,
   });
 
-  factory AnalyticsSummary.fromJson(Map<String, dynamic> json) => AnalyticsSummary(
+  factory AnalyticsSummary.fromJson(Map<String, dynamic> json) =>
+      AnalyticsSummary(
         year: json['year'],
         month: json['month'],
         income: (json['income'] as num).toDouble(),
@@ -25,6 +71,8 @@ class AnalyticsSummary {
         balance: (json['balance'] as num).toDouble(),
         incomeCount: json['income_count'],
         expenseCount: json['expense_count'],
+        receivedPeople: json['received_people'] as MonthPeople?,
+        sentPeople: json['sent_people'] as MonthPeople?,
       );
 }
 
@@ -42,11 +90,11 @@ class TrendPoint {
   });
 
   factory TrendPoint.fromJson(Map<String, dynamic> json) => TrendPoint(
-        year: json['year'],
-        month: json['month'],
-        income: (json['income'] as num).toDouble(),
-        expense: (json['expense'] as num).toDouble(),
-      );
+    year: json['year'],
+    month: json['month'],
+    income: (json['income'] as num).toDouble(),
+    expense: (json['expense'] as num).toDouble(),
+  );
 
   String get label {
     final m = month.toString().padLeft(2, '0');
@@ -78,11 +126,11 @@ class CategoryStat {
   };
 
   factory CategoryStat.fromJson(Map<String, dynamic> json) => CategoryStat(
-        id: json['id'],
-        name: json['name'],
-        color: json['color'],
-        total: (json['total'] as num).toDouble(),
-        count: json['count'],
-        ratio: (json['ratio'] as num).toDouble(),
-      );
+    id: json['id'],
+    name: json['name'],
+    color: json['color'],
+    total: (json['total'] as num).toDouble(),
+    count: json['count'],
+    ratio: (json['ratio'] as num).toDouble(),
+  );
 }

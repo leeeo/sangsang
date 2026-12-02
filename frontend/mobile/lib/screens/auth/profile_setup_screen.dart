@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../providers/auth_provider.dart';
 import '../../widgets/app_shell.dart';
+import '../../widgets/in_app_browser_notice.dart';
 import '../../widgets/delayed_spinner.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
@@ -30,7 +33,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       _error = null;
     });
     try {
-      await context.read<AuthProvider>().createLocalProfile(_nameCtrl.text.trim());
+      await context.read<AuthProvider>().createLocalProfile(
+        _nameCtrl.text.trim(),
+      );
       if (mounted) Navigator.pushReplacementNamed(context, '/home');
     } catch (_) {
       if (mounted) {
@@ -59,22 +64,28 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Icon(Icons.volunteer_activism_outlined,
-                        size: 48, color: theme.colorScheme.primary),
+                    child: Icon(
+                      Icons.volunteer_activism_outlined,
+                      size: 48,
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
                   const SizedBox(height: 24),
                   Text('상부상조', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 8),
-                  Text('주고받은 마음,\n오래 기억하도록.',
-                      style: theme.textTheme.headlineMedium),
+                  Text(
+                    '주고받은 마음,\n오래 기억하도록.',
+                    style: theme.textTheme.headlineMedium,
+                  ),
                   const SizedBox(height: 16),
                   Text(
-                    '소중한 날 함께한 사람과 마음을\n나만의 기록장에 남겨 보세요.',
+                    '누구와 언제 마음을 주고받았는지\n나만의 경조사비 기록장에 남겨 보세요.',
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  if (kIsWeb) const InAppBrowserNotice(),
+                  const SizedBox(height: 24),
                   TextFormField(
                     key: const ValueKey('profile-name'),
                     autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -107,13 +118,19 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.phone_android_outlined,
-                              color: theme.colorScheme.primary),
+                          Icon(
+                            Icons.phone_android_outlined,
+                            color: theme.colorScheme.primary,
+                          ),
                           const SizedBox(height: 12),
-                          Text('이 기기에 간직하는 기록',
-                              style: theme.textTheme.titleMedium),
+                          Text(
+                            '이 기기에 간직하는 기록',
+                            style: theme.textTheme.titleMedium,
+                          ),
                           const SizedBox(height: 8),
-                          const Text('회원가입 없이 시작해요.\n기록은 기기에만 저장해요.\n서버로 보내지 않아요.'),
+                          const Text(
+                            '회원가입 없이 시작해요.\n기록은 기기에만 저장해요.\n서버로 보내지 않아요.',
+                          ),
                           const SizedBox(height: 12),
                           Text(
                             '휴대폰 분실·앱 삭제·브라우저 데이터 삭제 시\n'
@@ -131,8 +148,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     const SizedBox(height: 16),
                     Semantics(
                       liveRegion: true,
-                      child: Text(_error!,
-                          style: TextStyle(color: theme.colorScheme.error)),
+                      child: Text(
+                        _error!,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
                     ),
                   ],
                   const SizedBox(height: 24),
