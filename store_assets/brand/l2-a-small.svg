@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <title>상부상조 — 편지에 이어진 마음 (소형)</title>
+  <title>상부상조 — 편지로 잇는 마음 (소형)</title>
   <rect x="0" y="0" width="64" height="64" rx="16" fill="#d6ef79"/>
   <g transform="translate(14.08 3.2) scale(.56)"><path d="M32 46C22 38 16 32 16 25A8 8 0 0 1 32 25A8 8 0 0 1 48 25C48 29 46.2 32.6 43.2 36" fill="none" stroke="#23271f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></g>
   <path d="M11 31 32 44 53 31 V48 A4 4 0 0 1 49 52 H15 A4 4 0 0 1 11 48 Z" fill="none" stroke="#23271f" stroke-width="5.25" stroke-linecap="round" stroke-linejoin="round"/>
