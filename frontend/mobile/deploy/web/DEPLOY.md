@@ -38,24 +38,27 @@ Android는 키 없이 시스템 공유 창에서 카카오톡 등 설치한 앱�
    출처만 등록한다. Kakao Login과 서버 백업은 켜지 않는다.
 2. 대표가 `leeeo-pc/sangsang/KAKAO_JAVASCRIPT_KEY`에 JavaScript 키를 넣는다.
    기존 VM `sangsang` Play 보고서 매핑은 변경하지 않는다. PC의 `sm-apps.json`에는
-   별도 `kind: env`, `app: sangsang`, `project: leeeo-pc` 항목을 등록하고, `path`는
-   저장소 밖 `%USERPROFILE%\.secrets\sangsang-share.env`의 실제 절대 경로로 지정한다.
-   그 파일의 값 없는 틀 `KAKAO_JAVASCRIPT_KEY=`는 최초 한 번만 만든다.
+   별도 `kind: json-keys`, `keys: ["KAKAO_JAVASCRIPT_KEY"]`, `app: sangsang`,
+   `project: leeeo-pc` 항목을 등록한다. `path`는 저장소 밖
+   `%USERPROFILE%\.secrets\sangsang-share.json`의 실제 절대 경로로 지정한다.
+   값 없는 틀 `{"KAKAO_JAVASCRIPT_KEY":""}`는 최초 한 번만 만든다.
+   명시한 키만 생성하므로 같은 앱 이름의 다른 금고 항목은 웹 빌드 입력에 넣지 않는다.
    이후 `& "$env:LOCALAPPDATA\leeeo-bw\render-env.ps1" sangsang`을 실행한다.
    키를 읽어 출력하거나 명령에 값으로 넘기지 않는다.
    JavaScript 키는 공개 번들에서 보이는 식별자다. REST 키와 Client Secret은 넣지 않는다.
 3. `frontend/mobile`에서 활성 빌드와 전용 CSP를 만든다.
 
    ```powershell
-   flutter build web --release --dart-define=KAKAO_LINK_SHARE_ENABLED=true "--dart-define-from-file=$env:USERPROFILE\.secrets\sangsang-share.env"
+   flutter build web --release --dart-define=KAKAO_LINK_SHARE_ENABLED=true "--dart-define-from-file=$env:USERPROFILE\.secrets\sangsang-share.json"
    .\deploy\web\render-kakao-csp.ps1 -Output "$env:TEMP\sangsang-nginx-kakao.conf"
    ```
 
    둘 중 하나라도 없으면 버튼은 숨겨진다(플래그 기본값은 꺼짐). 키가 있어도 SDK 준비가
    실패하거나 카카오톡 내장 브라우저에서 열면 복사와 시스템 공유만 남는다.
    정책은 고정 버전의 SDK 파일(`script-src`)과
-   공유 창에 제출하는 경로(`form-action`)만 추가한다. `connect-src`/`frame-src`는
-   넓히지 않는다. 활성 빌드의 정책을 기본 설정으로 쓰지 않는다.
+   공유 창의 제출 경로와 미로그인 사용자의 카카오 계정 이동(`form-action`)만
+   추가한다. 상부상조 로그인 연동은 아니다. `connect-src`/`frame-src`는 넓히지
+   않는다. 활성 빌드의 정책을 기본 설정으로 쓰지 않는다.
 4. 합성 장부만 있는 격리된 HTTPS 스테이징에 활성 빌드와 CSP를 함께 놓는다.
    설정 → 앱 링크 공유 → 카카오톡 → 공유 창 열기/취소 → 테스트 계정으로 보내기 →
    받은 카드 열기까지 확인한다. 정산 공유에는 버튼이 없어야 한다.
