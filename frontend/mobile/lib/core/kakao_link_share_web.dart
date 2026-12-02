@@ -2,17 +2,17 @@ import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
+import 'in_app_browser.dart';
 
 const _appKey = String.fromEnvironment('KAKAO_JAVASCRIPT_KEY');
 const _enabled = bool.fromEnvironment('KAKAO_LINK_SHARE_ENABLED');
-const _publicLink = 'https://sangsang.leeeo.app/';
 
 // The KakaoTalk in-app browser forces the SDK's native-app path even with
 // throughTalk off. Keep the ordinary system share/copy options there instead.
 bool get _configured =>
     _enabled &&
     _appKey.trim().isNotEmpty &&
-    !web.window.navigator.userAgent.toLowerCase().contains('kakaotalk');
+    InAppBrowser.detect(browserUserAgent) != InAppBrowser.kakao;
 
 @JS('Kakao')
 external _Kakao? get _kakao;
@@ -94,7 +94,7 @@ bool openKakaoLink() {
             'objectType': 'text',
             'throughTalk': false,
             'text': '상부상조 — 경조사비 기록장',
-            'link': {'webUrl': _publicLink, 'mobileWebUrl': _publicLink},
+            'link': {'webUrl': publicAppLink, 'mobileWebUrl': publicAppLink},
           }.jsify()
           as JSObject,
     );

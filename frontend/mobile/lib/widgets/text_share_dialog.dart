@@ -6,8 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/kakao_link_share.dart';
+import '../core/in_app_browser.dart';
 
-const sangsangPublicLink = 'https://sangsang.leeeo.app/';
+const sangsangPublicLink = publicAppLink;
 
 String settlementShareText({required int count, required String total}) =>
     '축의대 정산 요약\n확인 완료 $count건 · 합계 $total원';

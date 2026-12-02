@@ -12,6 +12,9 @@ class RecordTile extends StatelessWidget {
   final VoidCallback? onDelete;
   final int? sameNameNumber;
   final bool reserveListSlots;
+  final bool showEvent;
+  final String? relationshipLabel;
+  final VoidCallback? onOpenPerson;
 
   const RecordTile({
     super.key,
@@ -19,12 +22,18 @@ class RecordTile extends StatelessWidget {
     this.onDelete,
     this.sameNameNumber,
     this.reserveListSlots = false,
+    this.showEvent = false,
+    this.relationshipLabel,
+    this.onOpenPerson,
   }) : _record = record;
 
   const RecordTile.skeleton({super.key})
     : _record = null,
       onDelete = null,
       sameNameNumber = null,
+      showEvent = false,
+      relationshipLabel = null,
+      onOpenPerson = null,
       reserveListSlots = true;
 
   static IconData eventIcon(String? type) => switch (type) {
@@ -57,6 +66,11 @@ class RecordTile extends StatelessWidget {
       record.categoryId,
     );
     final direction = record.isExpense ? '보낸 마음' : '받은 마음';
+    final event = record.eventType;
+    final relationship = relationshipLabel?.trim();
+    final eventLabel = showEvent && event != null && event.trim().isNotEmpty
+        ? transactionEvents[event] ?? event
+        : category;
     final color = record.isExpense
         ? AppColors.sentOf(context)
         : AppColors.receivedOf(context);
@@ -74,8 +88,8 @@ class RecordTile extends StatelessWidget {
       title: Text(
         record.counterpartyName ?? '이름 없이 남긴 기록',
         style: _title,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
+        maxLines: showEvent ? null : 2,
+        overflow: showEvent ? null : TextOverflow.ellipsis,
       ),
       trailing: onDelete != null
           ? IconButton(
@@ -94,7 +108,11 @@ class RecordTile extends StatelessWidget {
               ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
             ),
       meta: Text(
-        '$category · ${DateFormat('yyyy.MM.dd').format(record.transactionDate)}',
+        [
+          if (relationship != null && relationship.isNotEmpty) relationship,
+          eventLabel,
+          DateFormat('yyyy.MM.dd').format(record.transactionDate),
+        ].join(' · '),
         maxLines: reserveListSlots ? 1 : null,
         overflow: reserveListSlots ? TextOverflow.ellipsis : null,
         style: _meta.copyWith(color: colors.onSurfaceVariant),
@@ -115,49 +133,52 @@ class RecordTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: _meta.copyWith(color: colors.onSurfaceVariant),
             ),
-      details: () => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (sheetContext) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  record.counterpartyName ?? '이름 없이 남긴 기록',
-                  style: Theme.of(context).textTheme.headlineSmall,
+      details:
+          onOpenPerson ??
+          () => showModalBottomSheet<void>(
+            context: context,
+            showDragHandle: true,
+            isScrollControlled: true,
+            builder: (sheetContext) => SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      record.counterpartyName ?? '이름 없이 남긴 기록',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    if (sameNameNumber != null)
+                      Text('같은 이름의 기록 $sameNameNumber'),
+                    const SizedBox(height: 16),
+                    Text(
+                      '$direction · ${formatKRW(record.amount)}',
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '$category · ${DateFormat('yyyy년 M월 d일').format(record.transactionDate)}',
+                    ),
+                    if (record.memo != null && record.memo!.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      SelectableText(record.memo!),
+                    ],
+                    const SizedBox(height: 24),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: const Text('닫기'),
+                    ),
+                  ],
                 ),
-                if (sameNameNumber != null) Text('같은 이름의 기록 $sameNameNumber'),
-                const SizedBox(height: 16),
-                Text(
-                  '$direction · ${formatKRW(record.amount)}',
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  '$category · ${DateFormat('yyyy년 M월 d일').format(record.transactionDate)}',
-                ),
-                if (record.memo != null && record.memo!.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  SelectableText(record.memo!),
-                ],
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: () => Navigator.pop(sheetContext),
-                  child: const Text('닫기'),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
     );
   }
 

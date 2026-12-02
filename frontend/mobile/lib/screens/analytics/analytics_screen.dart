@@ -6,6 +6,7 @@ import '../../providers/analytics_provider.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/delayed_spinner.dart';
+import '../../widgets/month_total.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -189,7 +190,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           (summary.incomeCount == 0 && summary.expenseCount == 0))
         _empty('이 달에는 아직 주고받은 기록이 없어요.', section: 'summary')
       else
-        _SummaryCard(summary: summary),
+        _SummaryCard(summary: summary, onReturn: _loadMonth),
       const SizedBox(height: 32),
       Text('어떤 마음을 나눴나요',
           style: Theme.of(context).textTheme.titleLarge),
@@ -322,7 +323,8 @@ class _LoadingSection extends StatelessWidget {
 
 class _SummaryCard extends StatelessWidget {
   final AnalyticsSummary summary;
-  const _SummaryCard({required this.summary});
+  final VoidCallback onReturn;
+  const _SummaryCard({required this.summary, required this.onReturn});
 
   @override
   Widget build(BuildContext context) {
@@ -338,12 +340,7 @@ class _SummaryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Amounts(
-              income: summary.income,
-              expense: summary.expense,
-              incomeCount: summary.incomeCount,
-              expenseCount: summary.expenseCount,
-            ),
+            MonthTotals(summary: summary, onReturn: onReturn),
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 8),
@@ -369,14 +366,9 @@ class _SummaryCard extends StatelessWidget {
 class _Amounts extends StatelessWidget {
   final double income;
   final double expense;
-  final int? incomeCount;
-  final int? expenseCount;
-
   const _Amounts({
     required this.income,
     required this.expense,
-    this.incomeCount,
-    this.expenseCount,
   });
 
   @override
@@ -385,8 +377,8 @@ class _Amounts extends StatelessWidget {
       final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
       // Keep a single reading column on phones and with large text.
       final sideBySide = constraints.maxWidth >= 640 * scale;
-      final received = _amount(context, false, income, incomeCount);
-      final sent = _amount(context, true, expense, expenseCount);
+      final received = _amount(context, false, income);
+      final sent = _amount(context, true, expense);
       return sideBySide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -407,7 +399,7 @@ class _Amounts extends StatelessWidget {
     },
   );
 
-  Widget _amount(BuildContext context, bool sent, double amount, int? count) =>
+  Widget _amount(BuildContext context, bool sent, double amount) =>
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -423,10 +415,6 @@ class _Amounts extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           AmountText(amount: amount, isExpense: sent, fontSize: 24),
-          if (count != null) ...[
-            const SizedBox(height: 4),
-            Text('$count건', style: Theme.of(context).textTheme.bodySmall),
-          ],
         ],
       );
 }

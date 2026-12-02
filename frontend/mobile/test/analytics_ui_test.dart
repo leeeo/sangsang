@@ -380,7 +380,8 @@ void main() {
     });
 
     final summaryRows = <Map<String, Object?>>[
-      {'income': 300000, 'expense': 400000, 'income_count': 2, 'expense_count': 3},
+      {'type': 'income', 'amount': 300000, 'counterparty_name': '예시'},
+      {'type': 'expense', 'amount': 400000},
     ];
     final categoryRows = <Map<String, Object?>>[
       {'id': 'a', 'name': 'A', 'color': null, 'total': 300000, 'count': 2},

@@ -1,3 +1,13 @@
+const transactionEvents = {
+  '': '선택 안 함',
+  'wedding': '결혼식',
+  'funeral': '장례식',
+  'birthday': '생일',
+  'baby': '돌잔치',
+  'housewarming': '집들이',
+  'other': '기타',
+};
+
 class Transaction {
   final String id;
   final String userId;
