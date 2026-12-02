@@ -43,6 +43,29 @@ void main() {
     ]);
   });
 
+  test('Kakao CSP only adds the pinned script and share form destination', () async {
+    final scratch = Directory.systemTemp.createTempSync('sangsang-csp-');
+    addTearDown(() => scratch.deleteSync(recursive: true));
+    final rendered = '${scratch.path}${Platform.pathSeparator}nginx.conf';
+    final result = await Process.run('powershell.exe', [
+      '-NoProfile',
+      '-File',
+      'deploy/web/render-kakao-csp.ps1',
+      '-Output',
+      rendered,
+    ]);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    final baseline = _read('deploy/web/nginx.conf');
+    const sdk = ' https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js';
+    const popup = ' https://sharer.kakao.com/picker/link';
+    final active = _read(rendered);
+    expect(baseline, isNot(contains('kakao')));
+    expect(sdk.allMatches(active).length, 4);
+    expect(popup.allMatches(active).length, 4);
+    expect(active.replaceAll(sdk, '').replaceAll(popup, ''), baseline);
+    expect(_read('lib/core/kakao_link_share_web.dart'), contains(sdk.trim()));
+  }, skip: !Platform.isWindows ? 'The PC setup script uses Windows PowerShell.' : false);
+
   test('web robots.txt blocks AI training crawlers and lets AI search crawlers through (CEO decision 2026-11-18)', () {
     final lines = _read('web/robots.txt').split('\n');
     expect(lines, containsAll(['User-agent: GPTBot', 'User-agent: ClaudeBot', 'User-agent: CCBot', 'User-agent: Google-Extended']));

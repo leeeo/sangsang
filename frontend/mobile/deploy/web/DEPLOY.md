@@ -33,9 +33,39 @@ ssh leeeo-vm "cd ~/apps/sangsang-web && bash activate.sh sangsang-$release.tar $
 Android는 키 없이 시스템 공유 창에서 카카오톡 등 설치한 앱을 고른다.
 축의대 정산은 건수·전체 합계만 미리 보여 주고, 플랫폼과 관계없이 SDK에 넣지 않는다.
 
-웹의 **앱 링크 공유**에 전용 버튼을 붙이는 별도 검증 빌드만
-`--dart-define=KAKAO_JAVASCRIPT_KEY=<Bitwarden에서 공급>`을 추가한다.
-JavaScript 키는 공개 웹 빌드에서 보이는 플랫폼 식별자이며, REST API 키/Client Secret을 절대 여기에 넣지 않는다.
-Kakao Developers의 JavaScript 키에 실행 도메인을, 제품 링크에 링크 도착 도메인을 등록한다.
-현재 운영 CSP는 Kakao SDK를 차단한다. 키 적용 전 스테이징에서 SDK와 공유 팝업의 네트워크를 확인하고,
-필요한 출처만 CSP에 추가하는 설정 변경을 별도 검증한다. 키 없는 기본 배포에서 운영 CSP는 변경하지 않는다.
+1. Kakao Developers의 **JavaScript SDK 도메인**과 **제품 링크 관리 → 웹 도메인**에
+   `https://sangsang.leeeo.app`을 각각 등록한다. 검증용 실행 주소는 별도 테스트 앱에 정확한
+   출처만 등록한다. Kakao Login과 서버 백업은 켜지 않는다.
+2. 대표가 `leeeo-pc/sangsang/KAKAO_JAVASCRIPT_KEY`에 JavaScript 키를 넣는다.
+   기존 VM `sangsang` Play 보고서 매핑은 변경하지 않는다. PC의 `sm-apps.json`에는
+   별도 `kind: env`, `app: sangsang`, `project: leeeo-pc` 항목을 등록하고, `path`는
+   저장소 밖 `%USERPROFILE%\.secrets\sangsang-share.env`의 실제 절대 경로로 지정한다.
+   그 파일의 값 없는 틀 `KAKAO_JAVASCRIPT_KEY=`는 최초 한 번만 만든다.
+   이후 `& "$env:LOCALAPPDATA\leeeo-bw\render-env.ps1" sangsang`을 실행한다.
+   키를 읽어 출력하거나 명령에 값으로 넘기지 않는다.
+   JavaScript 키는 공개 번들에서 보이는 식별자다. REST 키와 Client Secret은 넣지 않는다.
+3. `frontend/mobile`에서 활성 빌드와 전용 CSP를 만든다.
+
+   ```powershell
+   flutter build web --release --dart-define=KAKAO_LINK_SHARE_ENABLED=true "--dart-define-from-file=$env:USERPROFILE\.secrets\sangsang-share.env"
+   .\deploy\web\render-kakao-csp.ps1 -Output "$env:TEMP\sangsang-nginx-kakao.conf"
+   ```
+
+   둘 중 하나라도 없으면 버튼은 숨겨진다(플래그 기본값은 꺼짐). 키가 있어도 SDK 준비가
+   실패하거나 카카오톡 내장 브라우저에서 열면 복사와 시스템 공유만 남는다.
+   정책은 고정 버전의 SDK 파일(`script-src`)과
+   공유 창에 제출하는 경로(`form-action`)만 추가한다. `connect-src`/`frame-src`는
+   넓히지 않는다. 활성 빌드의 정책을 기본 설정으로 쓰지 않는다.
+4. 합성 장부만 있는 격리된 HTTPS 스테이징에 활성 빌드와 CSP를 함께 놓는다.
+   설정 → 앱 링크 공유 → 카카오톡 → 공유 창 열기/취소 → 테스트 계정으로 보내기 →
+   받은 카드 열기까지 확인한다. 정산 공유에는 버튼이 없어야 한다.
+   전송 본문에는 고정 공개 링크와 소개 문구만 있어야 한다. CSP 위반·팝업 실패,
+   예상 밖 출처·장부 내용 전송, SRI 차단이 있으면 운영에 올리지 않는다.
+5. 배포 전 UI/OWASP/외곽 점검을 끝낸 뒤 위 정적 배포 절차를 사용한다. 활성 CSP는
+   기존 `nginx.conf`를 보존하고 공유 VM 잠금 아래 별도로 교체한다. 후보 파일은
+   같은 이미지와 마운트로 `nginx -t`에 통과해야 한다. 구성 교체/재시작 후
+   실제 헤더를 대조하고, 이어서 `activate.sh`로 활성 빌드를 배포한다(스크립트가
+   동일 잠금을 잡으므로 바깥에서 잠금을 잡은 채 스크립트를 실행하지 않는다).
+   배포 직후 주소·번들 해시·헤더와 실제 공유 창/수신 카드를 한 번 확인한다.
+   실패 시 마지막 정상 정적 릴리스와 보존한 기존 nginx 설정을 함께 복원하고
+   `web`을 재시작한다. 정적 스크립트의 자동 복구는 nginx 설정을 복구하지 않는다.
