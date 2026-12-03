@@ -119,17 +119,10 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-_SpyStore _useSpy({bool hasLedger = false}) {
-  final real = LocalStore.instance;
-  final spy = _SpyStore(hasLedger: hasLedger);
-  LocalStore.instance = spy;
-  addTearDown(() => LocalStore.instance = real);
-  return spy;
-}
-
-/// 가짜 저장소만 빼고 `main()`과 같은 구성으로 앱 전체를 띄운다.
+/// 프로바이더에 가짜 저장소를 전달하고 `main()`과 같은 구성으로 앱 전체를 띄운다.
 Future<void> _pumpApp(
   WidgetTester tester, {
+  required LocalStore store,
   double width = 390,
   double height = 844,
   double scale = 1,
@@ -147,11 +140,11 @@ Future<void> _pumpApp(
       providers: [
         ChangeNotifierProvider<ThemeModeController>.value(value: theme),
         Provider<LeeeoAppConfig>.value(value: buildAppInfo(version: null)),
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => TransactionProvider()),
-        ChangeNotifierProvider(create: (_) => CategoryProvider()),
-        ChangeNotifierProvider(create: (_) => AnalyticsProvider()),
-        ChangeNotifierProvider(create: (_) => RelationshipProvider()),
+        ChangeNotifierProvider(create: (_) => AuthProvider(store: store)),
+        ChangeNotifierProvider(create: (_) => TransactionProvider(store: store)),
+        ChangeNotifierProvider(create: (_) => CategoryProvider(store: store)),
+        ChangeNotifierProvider(create: (_) => AnalyticsProvider(store: store)),
+        ChangeNotifierProvider(create: (_) => RelationshipProvider(store: store)),
       ],
       child: const SangbuSangjoApp(),
     ),
@@ -249,12 +242,12 @@ void main() {
   testWidgets(
     'first visit tour never touches the ledger store, plugins or network',
     (tester) async {
-      final store = _useSpy();
+      final store = _SpyStore();
       final network = _NetworkSpy();
       HttpOverrides.global = network;
       addTearDown(() => HttpOverrides.global = null);
       // 지연 목록의 '있다/없다' 확인이 화면 밖에 좌우되지 않도록 길게 띄운다.
-      await _pumpApp(tester, height: 2400);
+      await _pumpApp(tester, store: store, height: 2400);
       expect(find.byType(ProfileSetupScreen), findsOneWidget);
       // 감시가 살아 있는지: 앱 시작은 가짜 저장소를 읽는다.
       expect(store.calls, ['getProfile']);
@@ -295,9 +288,18 @@ void main() {
   testWidgets(
     'existing ledger home is unchanged after visiting the tour from settings',
     (tester) async {
-      final store = _useSpy(hasLedger: true);
-      await _pumpApp(tester, height: 2400);
+      final store = _SpyStore(hasLedger: true);
+      await _pumpApp(tester, store: store, height: 2400);
       expect(find.byType(HomeScreen), findsOneWidget);
+      expect(
+        store.calls,
+        unorderedEquals([
+          'getProfile',
+          'listCategories',
+          'listTransactions',
+          'summary',
+        ]),
+      );
       List<String?> homeTexts() => tester
           .widgetList<Text>(
             find.descendant(
@@ -331,8 +333,7 @@ void main() {
   testWidgets('opening a monthly total brings its records into view', (
     tester,
   ) async {
-    _useSpy();
-    await _pumpApp(tester);
+    await _pumpApp(tester, store: _SpyStore());
     await _tap(tester, _key('practice-open'));
     await _tap(tester, _key('practice-tab-2'));
     await tester.scrollUntilVisible(
@@ -359,8 +360,7 @@ void main() {
   });
 
   testWidgets('system back leaves the tour at any step', (tester) async {
-    _useSpy();
-    await _pumpApp(tester);
+    await _pumpApp(tester, store: _SpyStore());
     await _tap(tester, _key('practice-open'));
     await _tap(tester, _key('practice-next'));
     await tester.binding.handlePopRoute();
@@ -377,9 +377,9 @@ void main() {
     testWidgets(
       'tour steps fit with 48dp targets at ${view.width.toInt()} x${view.scale}',
       (tester) async {
-        _useSpy();
         await _pumpApp(
           tester,
+          store: _SpyStore(),
           width: view.width,
           scale: view.scale,
           mode: view.mode,

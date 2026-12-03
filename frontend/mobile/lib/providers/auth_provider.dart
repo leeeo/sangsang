@@ -22,6 +22,10 @@ final _googleSignIn = GoogleSignIn(
 );
 
 class AuthProvider extends ChangeNotifier {
+  AuthProvider({LocalStore? store}) : _store = store ?? LocalStore.instance;
+
+  final LocalStore _store;
+
   User? _user;
   bool _isLoading = false;
 
@@ -98,14 +102,14 @@ class AuthProvider extends ChangeNotifier {
 
   /// 로컬 모드 전용: 첫 실행 시 로컬 프로필("계정") 생성.
   Future<void> createLocalProfile(String name) async {
-    final json = await LocalStore.instance.createProfile(name);
+    final json = await _store.createProfile(name);
     _user = User.fromJson(json);
     notifyListeners();
   }
 
   Future<void> fetchMe() async {
     if (AppConfig.isLocal) {
-      final json = await LocalStore.instance.getProfile();
+      final json = await _store.getProfile();
       _user = json == null ? null : User.fromJson(json);
       notifyListeners();
       return;

@@ -5,6 +5,11 @@ import '../data/local_store.dart';
 import '../models/transaction.dart';
 
 class TransactionProvider extends ChangeNotifier {
+  TransactionProvider({LocalStore? store})
+    : _store = store ?? LocalStore.instance;
+
+  final LocalStore _store;
+
   List<Transaction> _items = [];
   int _total = 0;
   bool _isLoading = false;
@@ -37,7 +42,7 @@ class TransactionProvider extends ChangeNotifier {
     try {
       final Map<String, dynamic> raw;
       if (AppConfig.isLocal) {
-        raw = await LocalStore.instance.listTransactions(
+        raw = await _store.listTransactions(
           skip: skip,
           limit: limit,
           type: type,
@@ -110,7 +115,7 @@ class TransactionProvider extends ChangeNotifier {
   }) async {
     try {
       if (AppConfig.isLocal) {
-        await LocalStore.instance.createTransaction(
+        await _store.createTransaction(
           categoryId: categoryId,
           amount: amount,
           type: type,
@@ -145,7 +150,7 @@ class TransactionProvider extends ChangeNotifier {
   Future<bool> deleteTransaction(String id) async {
     try {
       if (AppConfig.isLocal) {
-        await LocalStore.instance.deleteTransaction(id);
+        await _store.deleteTransaction(id);
       } else {
         await apiClient.dio.delete('/transactions/$id');
       }

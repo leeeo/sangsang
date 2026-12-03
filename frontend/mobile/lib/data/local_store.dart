@@ -21,8 +21,7 @@ import 'web_db_factory.dart';
 class LocalStore {
   LocalStore._();
 
-  /// 테스트는 호출을 감시하는 가짜로 바꿔 끼운다.
-  static LocalStore instance = LocalStore._();
+  static final LocalStore instance = LocalStore._();
 
   static const String _dbName = 'sangbusangjo_local.db';
   static const String localUserId = 'local-user';

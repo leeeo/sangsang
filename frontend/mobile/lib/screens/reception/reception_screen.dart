@@ -21,7 +21,10 @@ import '../../widgets/text_share_dialog.dart';
 import '../backup/backup_qr_screen.dart';
 
 class ReceptionScreen extends StatefulWidget {
-  const ReceptionScreen({super.key});
+  const ReceptionScreen({super.key, LocalStore? store})
+    : _storeOverride = store;
+
+  final LocalStore? _storeOverride;
 
   @override
   State<ReceptionScreen> createState() => _ReceptionScreenState();
@@ -29,6 +32,8 @@ class ReceptionScreen extends StatefulWidget {
 
 class _ReceptionScreenState extends State<ReceptionScreen>
     with WidgetsBindingObserver {
+  LocalStore get _store => widget._storeOverride ?? LocalStore.instance;
+
   ReceptionSession? _session;
   Map<String, dynamic>? _preTransfers;
   bool _loading = true;
@@ -558,7 +563,7 @@ class _ReceptionScreenState extends State<ReceptionScreen>
     final zeros = s.entries.where((e) => e.amount == 0).length;
     final data = s.toBackup();
     final bytes = BackupFormat.encode(data);
-    final preview = await LocalStore.instance.previewBackup(data);
+    final preview = await _store.previewBackup(data);
     if (!mounted ||
         !await _confirm(
           '받은 마음으로 옮기기',
@@ -573,7 +578,7 @@ class _ReceptionScreenState extends State<ReceptionScreen>
       return;
     }
     if (kind == 'ledger') {
-      await LocalStore.instance.importBackup(data);
+      await _store.importBackup(data);
       _snack('받은 마음 기록을 반영했어요. 같은 번호는 중복 추가하지 않아요.');
     } else if (kind == 'qr') {
       final parts = BackupQr.encode(bytes);
