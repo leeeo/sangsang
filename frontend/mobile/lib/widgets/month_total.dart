@@ -10,7 +10,15 @@ class MonthTotals extends StatelessWidget {
   final AnalyticsSummary? summary;
   final VoidCallback onReturn;
 
-  const MonthTotals({super.key, required this.summary, required this.onReturn});
+  /// 주면 실제 장부 목록으로 이동하는 대신 이것을 부른다(연습용 장부).
+  final void Function(bool sent)? onOpen;
+
+  const MonthTotals({
+    super.key,
+    required this.summary,
+    required this.onReturn,
+    this.onOpen,
+  });
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -29,6 +37,8 @@ class MonthTotals extends StatelessWidget {
         );
         final open = value == null
             ? null
+            : onOpen != null
+            ? () => onOpen!(sent)
             : () async {
                 await Navigator.push<void>(
                   context,
