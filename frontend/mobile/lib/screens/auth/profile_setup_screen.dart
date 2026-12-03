@@ -6,6 +6,7 @@ import '../../providers/auth_provider.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/in_app_browser_notice.dart';
 import '../../widgets/delayed_spinner.dart';
+import '../practice/practice_ledger_screen.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({super.key});
@@ -85,6 +86,20 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     ),
                   ),
                   if (kIsWeb) const InAppBrowserNotice(),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    key: const ValueKey('practice-open'),
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const PracticeLedgerScreen(),
+                            ),
+                          ),
+                    icon: const Icon(Icons.menu_book_outlined),
+                    label: const Text('연습용 장부 먼저 둘러보기'),
+                  ),
                   const SizedBox(height: 24),
                   TextFormField(
                     key: const ValueKey('profile-name'),
