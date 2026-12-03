@@ -16,13 +16,18 @@ import '../../widgets/delayed_spinner.dart';
 import 'ledger_import_preview.dart';
 
 class LedgerImportScreen extends StatefulWidget {
-  const LedgerImportScreen({super.key});
+  const LedgerImportScreen({super.key, LocalStore? store})
+    : _storeOverride = store;
+
+  final LocalStore? _storeOverride;
 
   @override
   State<LedgerImportScreen> createState() => _LedgerImportScreenState();
 }
 
 class _LedgerImportScreenState extends State<LedgerImportScreen> {
+  LocalStore get _store => widget._storeOverride ?? LocalStore.instance;
+
   List<ImportRow>? _rows;
   ({int added, int skipped, int invalid})? _result;
   String? _error;
@@ -35,7 +40,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
   void initState() {
     super.initState();
     _run(() async {
-      final available = await LocalStore.instance.hasLedgerImportUndo();
+      final available = await _store.hasLedgerImportUndo();
       if (mounted) setState(() => _canUndo = available);
     }, '이전 가져오기 상태를 확인하지 못했어요.');
   }
@@ -103,7 +108,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
       LedgerImport.maxBytes,
       LedgerImport.tooLarge,
     );
-    final store = LocalStore.instance;
+    final store = _store;
     final categories = (await store.listCategories())
         .map(Category.fromJson)
         .toList();
@@ -154,7 +159,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
     );
     if (!confirmed || !mounted) return;
     await _run(() async {
-      final result = await LocalStore.instance.importLedger(rows);
+      final result = await _store.importLedger(rows);
       if (!mounted) return;
       setState(() {
         _rows = null;
@@ -172,7 +177,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
     );
     if (!confirmed || !mounted) return;
     await _run(() async {
-      final removed = await LocalStore.instance.undoLedgerImport();
+      final removed = await _store.undoLedgerImport();
       if (!mounted) return;
       setState(() {
         _canUndo = false;

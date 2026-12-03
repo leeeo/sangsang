@@ -5,6 +5,11 @@ import '../data/local_store.dart';
 import '../models/category.dart';
 
 class CategoryProvider extends ChangeNotifier {
+  CategoryProvider({LocalStore? store}) : _storeOverride = store;
+
+  // 가상 장부의 분류는 fetchCategories를 재정의하므로 실제 저장소를 열지 않는다.
+  final LocalStore? _storeOverride;
+
   List<Category> _categories = [];
   bool _isLoading = false;
 
@@ -27,7 +32,7 @@ class CategoryProvider extends ChangeNotifier {
     try {
       final List<dynamic> raw;
       if (AppConfig.isLocal) {
-        raw = await LocalStore.instance.listCategories();
+        raw = await (_storeOverride ?? LocalStore.instance).listCategories();
       } else {
         final res = await apiClient.dio.get('/categories/');
         raw = res.data as List;

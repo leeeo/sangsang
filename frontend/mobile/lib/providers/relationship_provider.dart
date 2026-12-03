@@ -5,6 +5,11 @@ import '../data/local_store.dart';
 import '../models/relationship.dart';
 
 class RelationshipProvider extends ChangeNotifier {
+  RelationshipProvider({LocalStore? store})
+    : _store = store ?? LocalStore.instance;
+
+  final LocalStore _store;
+
   List<Relationship> _items = [];
   bool _isLoading = false;
   String? _error;
@@ -20,7 +25,7 @@ class RelationshipProvider extends ChangeNotifier {
     try {
       final List<dynamic> raw;
       if (AppConfig.isLocal) {
-        raw = await LocalStore.instance.listRelationships(limit: -1);
+        raw = await _store.listRelationships(limit: -1);
       } else {
         raw = [];
         const pageSize = 100;
@@ -51,7 +56,7 @@ class RelationshipProvider extends ChangeNotifier {
     try {
       final Map<String, dynamic> raw;
       if (AppConfig.isLocal) {
-        raw = await LocalStore.instance.createRelationship(
+        raw = await _store.createRelationship(
           counterpartyName: counterpartyName,
           relationshipType: relationshipType,
           notes: notes,
@@ -77,7 +82,7 @@ class RelationshipProvider extends ChangeNotifier {
     try {
       final Map<String, dynamic> raw;
       if (AppConfig.isLocal) {
-        raw = await LocalStore.instance.updateRelationship(
+        raw = await _store.updateRelationship(
           id,
           relationshipType: relationshipType,
           notes: notes,

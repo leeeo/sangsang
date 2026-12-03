@@ -5,6 +5,10 @@ import '../data/local_store.dart';
 import '../models/analytics.dart';
 
 class AnalyticsProvider extends ChangeNotifier {
+  AnalyticsProvider({LocalStore? store}) : _store = store ?? LocalStore.instance;
+
+  final LocalStore _store;
+
   AnalyticsSummary? _summary;
   List<TrendPoint> _trends = [];
   List<CategoryStat> _categoryStats = [];
@@ -48,7 +52,7 @@ class AnalyticsProvider extends ChangeNotifier {
     try {
       final Map<String, dynamic> raw;
       if (AppConfig.isLocal) {
-        raw = await LocalStore.instance.summary(year: year, month: month);
+        raw = await _store.summary(year: year, month: month);
       } else {
         final params = <String, dynamic>{};
         if (year != null) params['year'] = year;
@@ -80,7 +84,7 @@ class AnalyticsProvider extends ChangeNotifier {
     try {
       final Map<String, dynamic> raw;
       if (AppConfig.isLocal) {
-        raw = await LocalStore.instance.trends(months: months);
+        raw = await _store.trends(months: months);
       } else {
         final res = await apiClient.dio
             .get('/analytics/trends', queryParameters: {'months': months});
@@ -111,7 +115,7 @@ class AnalyticsProvider extends ChangeNotifier {
     try {
       final Map<String, dynamic> raw;
       if (AppConfig.isLocal) {
-        raw = await LocalStore.instance
+        raw = await _store
             .byCategory(year: year, month: month, type: type);
       } else {
         final params = <String, dynamic>{'type': type};

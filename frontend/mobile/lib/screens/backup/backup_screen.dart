@@ -23,15 +23,19 @@ import 'ledger_import_screen.dart';
 /// - 거래 CSV: 엑셀에서 열어보기용
 /// - 가져오기(JSON): 백업 파일로 복원
 class BackupScreen extends StatefulWidget {
-  const BackupScreen({super.key, this.sharedBackup});
+  const BackupScreen({super.key, this.sharedBackup, LocalStore? store})
+    : _storeOverride = store;
 
   final Uint8List? sharedBackup;
+  final LocalStore? _storeOverride;
 
   @override
   State<BackupScreen> createState() => _BackupScreenState();
 }
 
 class _BackupScreenState extends State<BackupScreen> {
+  LocalStore get _store => widget._storeOverride ?? LocalStore.instance;
+
   bool _busy = false;
 
   @override
@@ -63,7 +67,7 @@ class _BackupScreenState extends State<BackupScreen> {
   Future<void> _exportJson() async {
     setState(() => _busy = true);
     try {
-      final bytes = BackupFormat.encode(await LocalStore.instance.exportBackup());
+      final bytes = BackupFormat.encode(await _store.exportBackup());
       final fileName = 'sangsang-backup-${_todayStamp()}.json';
       if (kIsWeb) {
         downloadBytesFile(fileName, bytes, 'application/json');
@@ -91,7 +95,7 @@ class _BackupScreenState extends State<BackupScreen> {
   Future<void> _exportCsv() async {
     setState(() => _busy = true);
     try {
-      final csv = await LocalStore.instance.exportTransactionsCsv();
+      final csv = await _store.exportTransactionsCsv();
       if (kIsWeb) {
         downloadTextFile('sangsang-거래내역-${_todayStamp()}.csv', '\uFEFF$csv', 'text/csv;charset=utf-8');
         return;
@@ -115,7 +119,7 @@ class _BackupScreenState extends State<BackupScreen> {
   Future<void> _showQr() async {
     setState(() => _busy = true);
     try {
-      final data = await LocalStore.instance.exportBackup();
+      final data = await _store.exportBackup();
       final parts = BackupQr.encode(BackupFormat.encode(data));
       if (!mounted) return;
       await Navigator.push<void>(context, MaterialPageRoute(
@@ -160,7 +164,7 @@ class _BackupScreenState extends State<BackupScreen> {
 
   Future<void> _restoreBackup(Uint8List bytes) async {
     final data = BackupFormat.decode(bytes);
-    final preview = await LocalStore.instance.previewBackup(data);
+    final preview = await _store.previewBackup(data);
     if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -187,7 +191,7 @@ class _BackupScreenState extends State<BackupScreen> {
     // async gap 전에 context 의존 객체를 미리 확보
     final auth = context.read<AuthProvider>();
     final navigator = Navigator.of(context);
-    final count = await LocalStore.instance.importBackup(data);
+    final count = await _store.importBackup(data);
     await auth.fetchMe();
     if (!mounted) return;
     _snack('기록 $count건을 복원했어요.');
@@ -261,7 +265,7 @@ class _BackupScreenState extends State<BackupScreen> {
                   subtitle: '한꺼번에 추가할 기록과 중복·오류를 먼저 확인',
                   onTap: _busy ? null : () async {
                     await Navigator.push<void>(context, MaterialPageRoute(
-                      builder: (_) => const LedgerImportScreen(),
+                      builder: (_) => LedgerImportScreen(store: _store),
                     ));
                   },
                 ),
