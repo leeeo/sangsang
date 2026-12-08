@@ -8,7 +8,6 @@
   --startup-space: 16px;
   --startup-radius: 12px;
   --startup-body: 16px;
-  --startup-title: 24px;
   --startup-leading: 1.5;
   --startup-width: 640px;
   --startup-target: 48px;
@@ -33,21 +32,42 @@ body {
 
 #startup {
   box-sizing: border-box;
-  max-width: var(--startup-width);
-  margin: auto;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  overflow: auto;
   padding: calc(var(--startup-space) * 2) var(--startup-space);
+  background: var(--startup-canvas);
   color: var(--startup-ink);
   font: var(--startup-body)/var(--startup-leading) system-ui, sans-serif;
+  text-align: center;
+  /* The splash is deliberately static, including in reduced-motion mode. */
+}
+
+#startup > * {
+  flex-shrink: 0;
+  max-width: var(--startup-width);
 }
 
 #startup h1 {
-  font-size: var(--startup-title);
-  margin-block: var(--startup-space);
+  font-size: 2rem;
+  margin: var(--startup-space) 0 0;
 }
 
 #startup p {
   color: var(--startup-muted);
-  margin-block: var(--startup-space);
+  margin: 0 0 var(--startup-space);
+}
+
+#startup #startup-description {
+  color: var(--startup-primary);
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 0 0 calc(var(--startup-space) * 2);
 }
 
 #startup button {

@@ -7,7 +7,7 @@ import '../models/transaction.dart';
 abstract final class PracticeLedger {
   static final List<Transaction> records = List.unmodifiable([
     _record('b-received', '예시 B', 'income', 40000, 'baby', 5, 23),
-    _record('a-given', '예시 A', 'expense', 20000, 'birthday', 5, 9),
+    _record('a-given', '예시 A', 'expense', 30000, 'birthday', 5, 9),
     _record('a-received', '예시 A', 'income', 30000, 'wedding', 4, 18),
     _record('b-given', '예시 B', 'expense', 10000, 'wedding', 4, 4),
   ]);

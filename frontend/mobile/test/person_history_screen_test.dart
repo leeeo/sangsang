@@ -212,6 +212,31 @@ void main() {
 
   for (final width in [390.0, 1440.0]) {
     for (final dark in [false, true]) {
+      testWidgets('exchange hints are readable at $width dark=$dark', (
+        tester,
+      ) async {
+        await _mount(
+          tester,
+          _People([person('empty', '미기록')]),
+          _Records([
+            record('received', '받은 예시', 30, 11000),
+            record('same-in', '같은 예시', 29, 10000),
+            record('same-out', '같은 예시', 29, 10000, sent: true),
+            record('sent', '보낸 예시', 28, 10000, sent: true),
+          ]),
+          width: width,
+          dark: dark,
+        );
+        expect(find.bySemanticsLabel(RegExp('답례할 때 참고')), findsWidgets);
+        expect(find.bySemanticsLabel(RegExp('정산 완료')), findsWidgets);
+        await tester.tap(find.text('같은 예시'));
+        await tester.pumpAndSettle();
+        expect(find.text('주고받은 내역'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('정산 완료')), findsWidgets);
+        expect(find.text('답례할 때 참고'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }, semanticsEnabled: true);
+
       testWidgets('timeline and prefill at $width, dark=$dark, scale=1.3', (
         tester,
       ) async {

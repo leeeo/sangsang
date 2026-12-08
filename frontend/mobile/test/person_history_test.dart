@@ -35,6 +35,34 @@ Transaction record(
 );
 
 void main() {
+  test('exchange hints use the direction of recorded totals, not a debt', () {
+    final groups = PersonHistory.group(
+      [person('empty', '미기록'), person('a', '동명이인'), person('b', '동명이인')],
+      [
+        record('received', '받은 쪽', 29, 10001),
+        record('sent', '받은 쪽', 29, 10000, sent: true),
+        record('equal-in', '같은 쪽', 29, 10000),
+        record('equal-out', '같은 쪽', 29, 10000, sent: true),
+        record('sent-only', '보낸 쪽', 29, 10000, sent: true),
+        record('zero-only', '0원만 기록', 29, 0),
+        record('ambiguous-in', '동명이인', 29, 10000),
+      ],
+    );
+    expect(
+      {for (final group in groups) group.key: group.exchangeHint},
+      {
+        'id:empty': null,
+        'id:a': null,
+        'id:b': null,
+        'name:받은 쪽': PersonExchangeHint.replyReference,
+        'name:같은 쪽': PersonExchangeHint.balanced,
+        'name:보낸 쪽': null,
+        'name:0원만 기록': null,
+        'name:동명이인': null,
+      },
+    );
+  });
+
   test('normalizes whitespace without changing spelling or letter case', () {
     final groups = PersonHistory.group([], [
       record('sent', '  예시 \t 01 ', 28, 50000, sent: true),

@@ -212,9 +212,39 @@ class _AppEntryPointState extends State<_AppEntryPoint> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
       body: _error != null
           ? AppErrorState(message: _error!, onRetry: _openRecords)
+          : kIsWeb
+          ? Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.volunteer_activism_outlined,
+                      size: 64,
+                      color: theme.colorScheme.primary,
+                    ),
+                    const SizedBox(height: 16),
+                    Text('상부상조', style: theme.textTheme.headlineMedium),
+                    Text(
+                      '경조사비 장부',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Semantics(
+                      liveRegion: true,
+                      child: const Text('마음 기록장을 준비하고 있어요.'),
+                    ),
+                  ],
+                ),
+              ),
+            )
           : const Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

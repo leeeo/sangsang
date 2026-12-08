@@ -137,6 +137,11 @@ class _RelationshipListScreenState extends State<RelationshipListScreen> {
                         ),
                         const SizedBox(height: 8),
                         const Text('사람을 따로 추가하지 않아도 기록에 쓴 이름으로 내역을 볼 수 있어요.'),
+                        const SizedBox(height: 4),
+                        Text(
+                          '답례 표시는 기록을 돌아볼 때 참고만 하세요. 금액을 맞출 필요는 없어요.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                         const SizedBox(height: 16),
                         TextField(
                           key: const ValueKey('people-search'),
