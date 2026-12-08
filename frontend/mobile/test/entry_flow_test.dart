@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:provider/provider.dart';
 import 'package:sangbu_sangjo/core/app_theme.dart';
+import 'package:sangbu_sangjo/core/app_config.dart';
 import 'package:sangbu_sangjo/main.dart';
 import 'package:sangbu_sangjo/models/category.dart';
 import 'package:sangbu_sangjo/models/relationship.dart';
@@ -13,6 +14,7 @@ import 'package:sangbu_sangjo/providers/category_provider.dart';
 import 'package:sangbu_sangjo/providers/relationship_provider.dart';
 import 'package:sangbu_sangjo/providers/transaction_provider.dart';
 import 'package:sangbu_sangjo/screens/auth/profile_setup_screen.dart';
+import 'package:sangbu_sangjo/screens/auth/login_screen.dart';
 import 'package:sangbu_sangjo/screens/relationships/relationship_form_screen.dart';
 import 'package:sangbu_sangjo/screens/relationships/relationship_list_screen.dart';
 import 'package:sangbu_sangjo/screens/transactions/transaction_form_screen.dart';
@@ -195,6 +197,31 @@ FormFieldState<String> _field(WidgetTester tester, String key) =>
 
 void main() {
   WidgetController.hitTestWarningShouldBeFatal = true;
+
+  for (final path in ['/login', '/forgot-password']) {
+    testWidgets('local startup at $path opens profile setup', (tester) async {
+      tester.binding.platformDispatcher.defaultRouteNameTestValue = path;
+      addTearDown(tester.binding.platformDispatcher.clearDefaultRouteNameTestValue);
+      final auth = _StartupAuth();
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: auth),
+          ChangeNotifierProvider<ThemeModeController>(
+            create: (_) => ThemeModeController(store: MemoryThemeModeStore()),
+          ),
+        ],
+        child: const SangbuSangjoApp(),
+      ));
+      final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(app.routes, isNot(contains('/login')));
+      expect(app.routes, isNot(contains('/forgot-password')));
+      auth.completion.complete();
+      await tester.pumpAndSettle();
+      expect(auth.requests, 1);
+      expect(find.byType(ProfileSetupScreen), findsOneWidget);
+      expect(find.byType(LoginScreen), findsNothing);
+    }, skip: !AppConfig.isLocal);
+  }
 
   testWidgets('startup read failure can retry without resetting user data', (tester) async {
     final auth = _StartupAuth();
