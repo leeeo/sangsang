@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +14,7 @@ import 'providers/analytics_provider.dart';
 import 'providers/relationship_provider.dart';
 import 'core/api_client.dart' show navigatorKey;
 import 'core/app_config.dart';
+import 'core/browser_storage.dart';
 import 'core/app_info.dart';
 import 'core/app_theme.dart';
 import 'data/backup_format.dart';
@@ -187,6 +190,7 @@ class _AppEntryPointState extends State<_AppEntryPoint> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (kIsWeb && AppConfig.isLocal) unawaited(checkBrowserPersistence());
       // 광고 초기화 (UMP 동의 → iOS ATT → SDK). 실패해도 앱 흐름을 막지 않는다.
       appAds.init();
       _openRecords();

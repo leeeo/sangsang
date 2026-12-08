@@ -202,6 +202,11 @@ class LocalStore {
 
   // ── 거래 ─────────────────────────────────────────────────────────────
 
+  Future<bool> hasTransactions() async {
+    final db = await _database;
+    return (await db.rawQuery('SELECT 1 FROM transactions LIMIT 1')).isNotEmpty;
+  }
+
   Future<Map<String, dynamic>> listTransactions({
     int skip = 0,
     int limit = 20,

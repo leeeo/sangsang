@@ -7,10 +7,13 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/file_download.dart';
+import '../../core/app_config.dart';
+import '../../core/browser_storage.dart';
 import '../../core/import_file.dart';
 import '../../data/backup_format.dart';
 import '../../data/backup_qr.dart';
 import '../../data/local_store.dart';
+import '../../data/web_backup_reminder.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/android_app_card.dart';
 import '../../widgets/app_shell.dart';
@@ -37,16 +40,39 @@ class _BackupScreenState extends State<BackupScreen> {
   LocalStore get _store => widget._storeOverride ?? LocalStore.instance;
 
   bool _busy = false;
+  Future<({bool persisted, bool remind})>? _webStorage;
+
+  bool get _showWebStorage => kIsWeb && AppConfig.isLocal;
 
   @override
   void initState() {
     super.initState();
+    if (_showWebStorage) _webStorage = _loadWebStorage();
     final bytes = widget.sharedBackup;
     if (bytes != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _importJson(bytes);
       });
     }
+  }
+
+  Future<({bool persisted, bool remind})> _loadWebStorage() async {
+    final persisted = checkBrowserPersistence().timeout(
+      const Duration(seconds: 2), onTimeout: () => false,
+    );
+    final lastBackup = readLastWebBackup();
+    bool hasRecords = false;
+    try {
+      hasRecords = await _store.hasTransactions();
+    } catch (_) {
+      // Don't show a reminder unless the ledger is known to have records.
+    }
+    return (
+      persisted: await persisted,
+      remind: shouldRemindWebBackup(
+        hasRecords: hasRecords, lastBackup: await lastBackup, now: DateTime.now(),
+      ),
+    );
   }
 
   String _todayStamp() {
@@ -71,6 +97,10 @@ class _BackupScreenState extends State<BackupScreen> {
       final fileName = 'sangsang-backup-${_todayStamp()}.json';
       if (kIsWeb) {
         downloadBytesFile(fileName, bytes, 'application/json');
+        if (_showWebStorage) {
+          await noteWebBackupDownload();
+          if (mounted) setState(() => _webStorage = _loadWebStorage());
+        }
         _snack('백업 파일을 내려받았습니다. 안전한 곳에 보관하세요.');
         return;
       }
@@ -209,6 +239,24 @@ class _BackupScreenState extends State<BackupScreen> {
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (_showWebStorage)
+                FutureBuilder(
+                  future: _webStorage,
+                  builder: (context, snapshot) {
+                    final storage = snapshot.data;
+                    if (storage == null || (storage.persisted && !storage.remind)) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: _WebStorageNotice(
+                        persisted: storage.persisted,
+                        remind: storage.remind,
+                        onExport: _busy ? null : _exportJson,
+                      ),
+                    );
+                  },
+                ),
               const _Notice(),
               const SizedBox(height: 16),
               const _Section(
@@ -299,6 +347,68 @@ class _BackupScreenState extends State<BackupScreen> {
             ),
         ],
       )),
+    );
+  }
+}
+
+class _WebStorageNotice extends StatelessWidget {
+  const _WebStorageNotice({
+    required this.persisted,
+    required this.remind,
+    required this.onExport,
+  });
+
+  final bool persisted;
+  final bool remind;
+  final VoidCallback? onExport;
+
+  @override
+  Widget build(BuildContext context) {
+    final guide = persisted ? null : browserInstallGuide;
+    return _Section(
+      title: '이 브라우저의 기록',
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!persisted)
+                const Text('장부는 지금 쓰는 브라우저에만 있어요. 다른 브라우저나 기기, 시크릿 창, 카카오톡 안의 브라우저에서는 빈 장부로 시작해요.'),
+              if (remind)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('시간이 날 때 JSON 백업을 한 번 만들어 두면 좋아요.'),
+                ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  OutlinedButton(onPressed: onExport, child: const Text('JSON 백업 만들기')),
+                  if (guide != null)
+                    TextButton(
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const Text('홈 화면에 추가하기'),
+                          content: Text('$guide\n\n이 기능은 다시 열기 쉽게 해 줘요. 장부를 옮길 때는 JSON 백업을 써 주세요.'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context),
+                              child: const Text('닫기'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      child: const Text('홈 화면 설치 안내'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
