@@ -154,7 +154,7 @@ class _SangbuSangjoAppState extends State<SangbuSangjoApp> {
         })),
       ],
       routes: {
-        '/login': (_) => const LoginScreen(),
+        if (!AppConfig.isLocal) '/login': (_) => const LoginScreen(),
         '/setup': (_) => const ProfileSetupScreen(),
         '/home': (_) => const HomeScreen(),
         '/transactions': (_) => const TransactionListScreen(),
