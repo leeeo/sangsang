@@ -40,14 +40,14 @@ class _BackupScreenState extends State<BackupScreen> {
   LocalStore get _store => widget._storeOverride ?? LocalStore.instance;
 
   bool _busy = false;
-  Future<({bool persisted, bool remind})>? _webStorage;
+  Future<bool>? _webBackupReminder;
 
   bool get _showWebStorage => kIsWeb && AppConfig.isLocal;
 
   @override
   void initState() {
     super.initState();
-    if (_showWebStorage) _webStorage = _loadWebStorage();
+    if (_showWebStorage) _webBackupReminder = _loadWebBackupReminder();
     final bytes = widget.sharedBackup;
     if (bytes != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -56,10 +56,7 @@ class _BackupScreenState extends State<BackupScreen> {
     }
   }
 
-  Future<({bool persisted, bool remind})> _loadWebStorage() async {
-    final persisted = checkBrowserPersistence().timeout(
-      const Duration(seconds: 2), onTimeout: () => false,
-    );
+  Future<bool> _loadWebBackupReminder() async {
     final lastBackup = readLastWebBackup();
     bool hasRecords = false;
     try {
@@ -67,11 +64,8 @@ class _BackupScreenState extends State<BackupScreen> {
     } catch (_) {
       // Don't show a reminder unless the ledger is known to have records.
     }
-    return (
-      persisted: await persisted,
-      remind: shouldRemindWebBackup(
-        hasRecords: hasRecords, lastBackup: await lastBackup, now: DateTime.now(),
-      ),
+    return shouldRemindWebBackup(
+      hasRecords: hasRecords, lastBackup: await lastBackup, now: DateTime.now(),
     );
   }
 
@@ -99,7 +93,9 @@ class _BackupScreenState extends State<BackupScreen> {
         downloadBytesFile(fileName, bytes, 'application/json');
         if (_showWebStorage) {
           await noteWebBackupDownload();
-          if (mounted) setState(() => _webStorage = _loadWebStorage());
+          if (mounted) {
+            setState(() => _webBackupReminder = _loadWebBackupReminder());
+          }
         }
         _snack('백업 파일을 내려받았습니다. 안전한 곳에 보관하세요.');
         return;
@@ -241,23 +237,16 @@ class _BackupScreenState extends State<BackupScreen> {
             children: [
               if (_showWebStorage)
                 FutureBuilder(
-                  future: _webStorage,
+                  future: _webBackupReminder,
                   builder: (context, snapshot) {
-                    final storage = snapshot.data;
-                    if (storage == null || (storage.persisted && !storage.remind)) {
-                      return const SizedBox.shrink();
-                    }
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: _WebStorageNotice(
-                        persisted: storage.persisted,
-                        remind: storage.remind,
-                        onExport: _busy ? null : _exportJson,
-                      ),
+                    return _WebStorageNotice(
+                      remind: snapshot.data ?? false,
+                      onExport: _busy ? null : _exportJson,
                     );
                   },
-                ),
-              const _Notice(),
+                )
+              else
+                const _Notice(),
               const SizedBox(height: 16),
               const _Section(
                 title: '다른 기기로 옮기기',
@@ -353,18 +342,16 @@ class _BackupScreenState extends State<BackupScreen> {
 
 class _WebStorageNotice extends StatelessWidget {
   const _WebStorageNotice({
-    required this.persisted,
     required this.remind,
     required this.onExport,
   });
 
-  final bool persisted;
   final bool remind;
   final VoidCallback? onExport;
 
   @override
   Widget build(BuildContext context) {
-    final guide = persisted ? null : browserInstallGuide;
+    final guide = browserInstallGuide;
     return _Section(
       title: '이 브라우저의 기록',
       children: [
@@ -373,8 +360,15 @@ class _WebStorageNotice extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (!persisted)
-                const Text('장부는 지금 쓰는 브라우저에만 있어요. 다른 브라우저나 기기, 시크릿 창, 카카오톡 안의 브라우저에서는 빈 장부로 시작해요.'),
+              const Text(
+                '장부는 지금 쓰는 브라우저에만 있어요. 다른 브라우저·기기나 '
+                '시크릿 창에서는 같은 장부가 열리지 않아요.',
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '브라우저 데이터를 지우면 JSON 백업 없이는 복구할 수 없어요. '
+                '백업 파일에는 이름과 금액이 들어 있으니 안전한 곳에 보관해 주세요.',
+              ),
               if (remind)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
