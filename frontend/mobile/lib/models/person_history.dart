@@ -8,6 +8,8 @@ String normalizePersonName(String value) =>
 
 enum PersonOrder { recent, difference }
 
+enum PersonExchangeHint { replyReference, balanced }
+
 class PersonHistory {
   final String name;
   final Relationship? relationship;
@@ -71,6 +73,17 @@ class PersonHistory {
   double get balance => sent - received;
   int get receivedCount => records.length - sentCount;
   DateTime? get lastExchange => records.firstOrNull?.transactionDate;
+
+  // Keep the existing balance sign (sent minus received) for other callers.
+  // Do not infer a person's status from no records or an ambiguous name.
+  PersonExchangeHint? get exchangeHint {
+    if (records.isEmpty || ambiguous) return null;
+    if (balance < 0) return PersonExchangeHint.replyReference;
+    if (balance == 0 && sentCount > 0 && receivedCount > 0) {
+      return PersonExchangeHint.balanced;
+    }
+    return null;
+  }
 
   static List<PersonHistory> group(
     Iterable<Relationship> relationships,

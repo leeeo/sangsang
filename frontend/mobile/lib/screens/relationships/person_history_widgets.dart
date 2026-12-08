@@ -67,6 +67,11 @@ class PersonTotals extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final date = person.lastExchange;
+    final hint = switch (person.exchangeHint) {
+      PersonExchangeHint.replyReference => '답례할 때 참고',
+      PersonExchangeHint.balanced => '정산 완료',
+      null => null,
+    };
     final summary = person.records.isEmpty
         ? '아직 주고받은 금액이 없어요.'
         : person.balance == 0
@@ -94,6 +99,28 @@ class PersonTotals extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(summary, style: theme.textTheme.bodySmall),
+          if (hint != null) ...[
+            const SizedBox(height: 8),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                child: Text(
+                  hint,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Text(
             date == null

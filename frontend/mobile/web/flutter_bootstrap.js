@@ -19,17 +19,26 @@ const retry = document.getElementById('startup-retry');
 retry?.addEventListener('click', () => location.reload());
 
 function showStartupError() {
+  if (!startup?.isConnected) return;
   const status = document.getElementById('startup-status');
   if (status) status.textContent = '기록장을 열지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.';
   if (retry) retry.hidden = false;
 }
 
 // The engine loader does not reject its promise for a failed script request.
-window.addEventListener('error', (event) => {
+function onStartupError(event) {
   if (event.target instanceof HTMLScriptElement || event instanceof ErrorEvent) {
     showStartupError();
   }
-}, true);
+}
+window.addEventListener('error', onStartupError, true);
+
+// runApp() can resolve before Flutter paints. The Flutter web engine emits
+// this event after its first frame; register before the entrypoint can run.
+window.addEventListener('flutter-first-frame', () => {
+  startup?.remove();
+  window.removeEventListener('error', onStartupError, true);
+}, { once: true });
 
 _flutter.loader.load({
   serviceWorkerSettings: {
@@ -40,7 +49,6 @@ _flutter.loader.load({
     try {
       const appRunner = await engineInitializer.initializeEngine(config);
       await appRunner.runApp();
-      startup?.remove();
     } catch (_) {
       showStartupError();
     }
