@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/ledger_import.dart';
+import '../../data/visible_text.dart';
 
 class LedgerImportPreview extends StatelessWidget {
   const LedgerImportPreview({
@@ -85,17 +86,22 @@ class LedgerImportPreview extends StatelessWidget {
                             Text(switch (i < row.cells.length
                                 ? row.cells[i]
                                 : '') {
-                              '' => '—',
-                              final value when value.length > 2048 =>
-                                '내용이 너무 길어요',
-                              final value when value.length > 100 =>
-                                '${value.characters.take(100)}…',
-                              final value => value,
+                              final raw when raw.length > 2048 => '내용이 너무 길어요',
+                              final raw => switch (visibleText(raw)) {
+                                '' => '—',
+                                final value when value.length > 100 =>
+                                  '${value.characters.take(100)}…',
+                                final value => value,
+                              },
                             }, maxLines: 1),
                           ),
                         if (showRelation)
                           DataCell(
-                            Text(row.relation.isEmpty ? '—' : row.relation),
+                            Text(
+                              visibleText(row.relation).isEmpty
+                                  ? '—'
+                                  : visibleText(row.relation),
+                            ),
                           ),
                       ],
                     ),

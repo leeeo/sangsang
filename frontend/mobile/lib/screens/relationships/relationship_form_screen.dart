@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../data/visible_text.dart';
 import '../../providers/relationship_provider.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/form_exit_guard.dart';
@@ -112,10 +113,10 @@ class _RelationshipFormScreenState extends State<RelationshipFormScreen> {
                         errorMaxLines: 3,
                       ),
                       validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
+                        if (value == null || visibleText(value).isEmpty) {
                           return '이름을 입력해 주세요.';
                         }
-                        if (value.trim().length > 100) {
+                        if (visibleText(value).length > 100) {
                           return '100자 이내로 입력해 주세요.';
                         }
                         return null;

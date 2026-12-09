@@ -160,6 +160,11 @@ class _WorkbookZip {
       <String, ({int offset, int size, int packed, int crc, int method})>{};
   static const _expandedLimit = 8 * 1024 * 1024;
 
+  /// XML events per part. A worksheet of 5,000 rows x 30 columns, the largest
+  /// the importer accepts, has about 760,000 (five per cell plus row tags);
+  /// the 8 MB expanded limit above already bounds the bytes.
+  static const _nodeLimit = 800000;
+
   _WorkbookZip(this.bytes) : _data = ByteData.sublistView(bytes) {
     const invalid = FormatException('엑셀 압축 구조가 올바르지 않아요.');
     var end = bytes.length - 22;
@@ -252,8 +257,13 @@ class _WorkbookZip {
     var depth = 0;
     var nodes = 0;
     for (final event in parseEvents(text, validateNesting: true)) {
-      if (event is XmlDoctypeEvent || ++nodes > 300000) {
+      if (event is XmlDoctypeEvent) {
         throw const FormatException('지원하지 않는 엑셀 문서 구조예요.');
+      }
+      if (++nodes > _nodeLimit) {
+        throw const FormatException(
+          '엑셀에 칸이 너무 많아 읽을 수 없어요. 행과 열을 줄이거나 파일을 나눠 주세요.',
+        );
       }
       if (event is XmlStartElementEvent && !event.isSelfClosing) depth++;
       if (event is XmlEndElementEvent) depth--;

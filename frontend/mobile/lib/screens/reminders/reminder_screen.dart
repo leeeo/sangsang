@@ -98,7 +98,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
         content: Text(
           _platform.scheduledDelivery
               ? '정한 시각에 이 휴대폰에서 알림을 보여주기 위해 Android 알림 권한을 요청해요. 이름·금액은 알림에 넣지 않아요. 허용하지 않아도 장부는 계속 쓸 수 있어요.'
-              : '앱을 열었을 때 알림을 보여주기 위해 브라우저의 알림 권한을 요청해요. 이름·금액은 알림에 넣지 않아요. 허용하지 않아도 장부는 계속 쓸 수 있어요.',
+              : '웹에서는 정한 시각 이후에 앱을 열었을 때 알림을 보여줘요. 이를 위해 브라우저의 알림 권한을 요청해요. 이름·금액은 알림에 넣지 않아요. 허용하지 않아도 장부는 계속 쓸 수 있어요.',
         ),
         actions: [
           TextButton(
@@ -127,7 +127,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
     _status(
       _platform.scheduledDelivery
           ? '경조사 알림을 켰어요.'
-          : '경조사 알림을 켰어요. 웹에서는 앱을 열었을 때 알려 드려요.',
+          : '경조사 알림을 켰어요. 웹에서는 정한 시각 이후에 앱을 열면 알려 드려요.',
     );
   });
 
@@ -242,7 +242,7 @@ class _ReminderScreenState extends State<ReminderScreen> {
                                 ? '이 기기에서는 알림을 보낼 수 없어요. 아래 일정은 여기서 확인할 수 있어요.'
                                 : _platform.scheduledDelivery
                                 ? '정한 날 이 휴대폰에서 알려 드려요. 알림에 이름이나 금액을 표시하지 않아요.'
-                                : '웹에서는 앱을 열었을 때 알려 드려요. 앱을 닫아 둔 채로는 알림이 오지 않아요. 알림에 이름이나 금액을 표시하지 않아요.',
+                                : '웹에서는 정한 시각 이후에 앱을 열면 알려 드려요. 앱을 닫아 둔 채로는 알림이 오지 않아요. 알림에 이름이나 금액을 표시하지 않아요.',
                           ),
                           value: _settings.enabled,
                           onChanged: _busy || !_platform.supported
@@ -343,8 +343,9 @@ class _ReminderScreenState extends State<ReminderScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
-                        '일정은 이 기기에만 저장돼요. 백업 파일에는 들어가지 않고, 기기를 바꾸면 다시 입력해야 해요. 기기 설정이나 절전 상태에 따라 알림이 늦어질 수 있어요.',
+                      Text(
+                        '일정은 이 기기에만 저장돼요. 백업 파일에는 들어가지 않고, 기기를 바꾸면 다시 입력해야 해요. 기기 설정이나 절전 상태에 따라 알림이 늦어질 수 있어요.'
+                        '${_platform.scheduledDelivery ? ' 휴대폰이 꺼져 있던 동안 지난 알림은 다시 켠 뒤 한 번 알려 드려요(3일 이내).' : ''}',
                       ),
                     ],
                   ),

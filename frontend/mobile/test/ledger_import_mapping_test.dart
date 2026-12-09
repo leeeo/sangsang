@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sangbu_sangjo/data/ledger_import.dart';
 import 'package:sangbu_sangjo/data/local_store.dart';
+import 'package:sangbu_sangjo/data/ledger_import_undo.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 Uint8List bytes(String s) => Uint8List.fromList(utf8.encode(s));
@@ -32,6 +33,50 @@ Uint8List xlsx(String rows) {
 
 String text(String ref, String value) =>
     '<c r="$ref" t="inlineStr"><is><t>$value</t></is></c>';
+
+/// Rewrites the declared uncompressed size of one ZIP entry so it is smaller
+/// than the real data, as a hostile file would.
+Uint8List lieAboutSize(Uint8List zip, String name, int size) {
+  final out = Uint8List.fromList(zip);
+  final data = ByteData.sublistView(out);
+  for (var i = 0; i + 46 < out.length; i++) {
+    if (data.getUint32(i, Endian.little) != 0x02014b50) continue;
+    final length = data.getUint16(i + 28, Endian.little);
+    if (utf8.decode(out.sublist(i + 46, i + 46 + length)) == name) {
+      data.setUint32(i + 24, size, Endian.little);
+    }
+  }
+  return out;
+}
+
+String cell(String ref, String value) =>
+    '<c r="$ref" t="inlineStr"><is><t>$value</t></is></c>';
+
+Uint8List bigSheet(int rows, int columns) {
+  String ref(int c, int r) => '${String.fromCharCode(65 + c)}$r';
+  final head = [
+    for (var c = 0; c < columns; c++)
+      cell(ref(c, 1), c < 4 ? const ['날짜', '이름', '금액', '방향'][c] : '열$c'),
+  ];
+  final body = StringBuffer('<row r="1">${head.join()}</row>');
+  for (var r = 2; r <= rows + 1; r++) {
+    body.write('<row r="$r">');
+    for (var c = 0; c < columns; c++) {
+      body.write(switch (c) {
+        0 => cell(
+          ref(c, r),
+          '2026-11-${(r % 28 + 1).toString().padLeft(2, '0')}',
+        ),
+        1 => cell(ref(c, r), '이름$r'),
+        2 => '<c r="${ref(c, r)}"><v>${1000 + r}</v></c>',
+        3 => cell(ref(c, r), '받음'),
+        _ => cell(ref(c, r), '메모$c'),
+      });
+    }
+    body.write('</row>');
+  }
+  return xlsx(body.toString());
+}
 
 List<ImportRow> parse(String csv, {Set<LedgerKey> existing = const {}}) =>
     LedgerImport.parse(bytes(csv), 'csv', [], existing);
@@ -251,6 +296,188 @@ void main() {
         existing: {ledgerKey('2026-11-27', '이둘', 5000, 'income')},
       );
       expect(rows.map((r) => r.duplicate), [false, true, false, true]);
+    });
+  });
+
+  group('보이지 않는 문자', () {
+    test('이름·관계·메모의 방향 제어·영폭 문자를 지우고 같은 이름으로 합친다', () {
+      final rows = parse(
+        '날짜,이름,관계,금액,방향,메모\n'
+        '2026-11-28,\u202e홍길동\u202c,\u202e친구,1000,받음,\u200b메모\ufeff\n'
+        '2026-11-28,홍\u200b길\u2066동\u2069,친구,1000,받음,\n'
+        '2026-11-29,\u200e김철수\u200f,,2000,받\u200b음,\n',
+      );
+      expect(rows.map((r) => r.error), everyElement(isNull));
+      expect(rows.map((r) => r.person), ['홍길동', '홍길동', '김철수']);
+      expect(rows.first.relation, '친구');
+      expect(rows.first.memo, '메모');
+      expect(rows.map((r) => r.duplicate), [false, true, false]);
+      expect(rows.last.key?.direction, 'income');
+    });
+
+    test('보이는 글자가 없는 이름·관계는 행 오류로 거부한다', () {
+      final rows = parse(
+        '날짜,이름,관계,금액,방향\n'
+        '2026-11-28,\u200b\u202e\u200d,,1000,받음\n'
+        '2026-11-28,가,\u2066\u2069,1000,받음\n'
+        '2026-11-28,,,1000,받음\n',
+      );
+      expect(rows[0].error, contains('이름에 보이는 글자가 없어요'));
+      expect(rows[1].error, contains('관계에 보이는 글자가 없어요'));
+      expect(rows[2].error, isNull, reason: '이름 칸이 원래 비어 있으면 이름 없는 기록');
+    });
+
+    test('손으로 입력해도 같은 규칙: 거래 이름은 정리하고 관계 이름이 비면 거부', () async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfiNoIsolate;
+      LocalStore.overridePathForTest = inMemoryDatabasePath;
+      addTearDown(() => LocalStore.instance.resetForTest());
+      final store = LocalStore.instance;
+      await expectLater(
+        store.createRelationship(counterpartyName: '\u200b\u202e'),
+        throwsFormatException,
+      );
+      final categories = await store.listCategories();
+      await store.createTransaction(
+        categoryId: categories.first['id'] as String,
+        amount: 1000,
+        type: 'income',
+        transactionDate: '2026-11-28',
+        counterpartyName: '\u202e홍길동\u202c',
+      );
+      final people = await store.listRelationships();
+      expect(people.single['counterparty_name'], '홍길동');
+    });
+  });
+
+  group('깨진·큰 엑셀', () {
+    test('압축 크기를 속인 ZIP도 한국어 한 줄로 거부한다', () {
+      final sheet = xlsx(
+        '<row r="1">${cell('A1', '날짜')}${cell('B1', '금액')}${cell('C1', '방향')}</row>'
+        '<row r="2">${cell('A2', '가' * 200)}</row>',
+      );
+      final lying = lieAboutSize(sheet, 'xl/worksheets/s.xml', 10);
+      expect(
+        () => LedgerImport.readTable(lying, 'xlsx'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('엑셀'),
+              isNot(contains('larger')),
+              matches(RegExp(r'[가-힣]')),
+            ),
+          ),
+        ),
+      );
+    });
+
+    test('안내한 한도 안의 5,000행 x 12열은 읽는다', () {
+      final rows = LedgerImport.parse(bigSheet(5000, 12), 'xlsx', [], {});
+      expect(rows, hasLength(5000));
+      expect(rows.where((r) => r.error != null), isEmpty);
+    });
+
+    test('칸이 한도를 넘으면 원인을 한국어로 알려 준다', () {
+      final strings = '<sst>${'<si><t>x</t></si>' * 170000}</sst>';
+      final zip = Archive();
+      void add(String name, String value) =>
+          zip.add(ArchiveFile.bytes(name, bytes(value)));
+      add(
+        'xl/workbook.xml',
+        '<workbook xmlns:r="urn:relationships"><sheets><sheet r:id="rId1"/></sheets></workbook>',
+      );
+      add(
+        'xl/_rels/workbook.xml.rels',
+        '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/s.xml"/></Relationships>',
+      );
+      add('xl/sharedStrings.xml', strings);
+      add('xl/worksheets/s.xml', '<worksheet><sheetData/></worksheet>');
+      expect(
+        () => LedgerImport.readTable(ZipEncoder().encodeBytes(zip), 'xlsx'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('칸이 너무 많아'),
+          ),
+        ),
+      );
+    });
+  });
+
+  group('되돌리기와 직접 고친 관계', () {
+    setUp(() {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfiNoIsolate;
+      LocalStore.overridePathForTest = inMemoryDatabasePath;
+    });
+    tearDown(() => LocalStore.instance.resetForTest());
+
+    Future<List<ImportRow>> rowsFor(LocalStore store, String csv) async {
+      final table = LedgerImport.readTable(bytes(csv), 'csv');
+      return LedgerImport.parseTable(
+        table,
+        LedgerImport.guessMapping(table.headers),
+        [],
+        await store.existingLedgerKeys(),
+      );
+    }
+
+    test('가져온 뒤 직접 고친 관계는 되돌려도 남고 고치지 않은 사람만 지운다', () async {
+      final store = LocalStore.instance;
+      await store.importLedger(
+        await rowsFor(
+          store,
+          '날짜,이름,관계,금액,방향\n'
+          '2026-11-28,고친사람,친구,1000,받음\n'
+          '2026-11-28,그대로,직장,2000,받음\n'
+          '2026-11-28,유형없음,,3000,받음\n',
+        ),
+      );
+      final people = {
+        for (final r in await store.listRelationships())
+          r['counterparty_name'] as String: r['id'] as String,
+      };
+      await store.updateRelationship(people['고친사람']!, relationshipType: '가족');
+      expect(await store.undoLedgerImport(), 3);
+      final left = {
+        for (final r in await store.listRelationships())
+          r['counterparty_name'] as String: r['relationship_type'] as String?,
+      };
+      expect(left, {'고친사람': '가족'});
+    });
+
+    test('이전 판이 저장한 되돌리기 정보(사람 id 목록)도 되돌린다', () async {
+      final db = await databaseFactory.openDatabase(inMemoryDatabasePath);
+      addTearDown(db.close);
+      await db.execute(
+        'CREATE TABLE transactions (id TEXT, counterparty_name TEXT)',
+      );
+      await db.execute(
+        'CREATE TABLE relationships (id TEXT, counterparty_name TEXT, relationship_type TEXT, notes TEXT)',
+      );
+      await createLedgerImportUndo(db);
+      await db.insert('transactions', {'id': 't1', 'counterparty_name': '가'});
+      await db.insert('relationships', {'id': 'r1', 'counterparty_name': '가'});
+      await db.insert('relationships', {
+        'id': 'r2',
+        'counterparty_name': '나',
+        'relationship_type': '친구',
+      });
+      await db.insert('ledger_import_undo', {
+        'id': 1,
+        'backup': '{}',
+        'transaction_ids': '["t1"]',
+        'relationship_ids': '["r1","r2"]',
+      });
+      final removed = await db.transaction(consumeLedgerImportUndo);
+      expect(removed, 1);
+      final left = await db.query('relationships');
+      expect(left.map((r) => r['id']), [
+        'r2',
+      ], reason: '옛 정보는 유형 없이 만든 사람만 지운다');
     });
   });
 
