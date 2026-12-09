@@ -5,6 +5,7 @@ import 'package:cp949_codec/cp949_codec.dart';
 
 import '../models/category.dart';
 import 'backup_format.dart';
+import 'visible_text.dart';
 import 'xlsx_rows.dart';
 
 typedef LedgerKey = ({
@@ -55,8 +56,8 @@ class ImportRow {
     this.relation = '',
   });
 
-  String get person => cells[1].trim();
-  String get memo => cells[5].trim();
+  String get person => visibleText(cells[1]);
+  String get memo => visibleText(cells[5]);
 }
 
 /// Ledger fields a file column can be connected to.
@@ -245,7 +246,9 @@ abstract final class LedgerImport {
         _ => throw const FormatException('.xlsx 또는 .csv 파일을 선택해 주세요.'),
       };
     } on FormatException catch (e) {
-      if (e.source == null && e.message.isNotEmpty) rethrow;
+      // Only our own Korean messages are shown; a parser package's English
+      // message says nothing useful to the user.
+      if (e.source == null && RegExp(r'[가-힣]').hasMatch(e.message)) rethrow;
       throw const FormatException('파일을 읽을 수 없어요. 엑셀(.xlsx) 또는 CSV인지 확인해 주세요.');
     } catch (_) {
       throw const FormatException('파일 구조를 읽을 수 없어요. 첫 번째 시트가 표 형태인지 확인해 주세요.');
@@ -365,12 +368,18 @@ abstract final class LedgerImport {
       return bad('셀에 입력한 내용이 너무 길어요.');
     }
     final [date, person, value, direction, category, memo] = cells
-        .map((s) => s.trim())
+        .map(visibleText)
         .toList();
-    final relationRaw = relationText.trim();
+    final relationRaw = visibleText(relationText);
     final day = _date(date);
     if (day == null) {
       return bad('날짜를 2026-11-28처럼 실제 날짜로 입력해 주세요.');
+    }
+    if (person.isEmpty && cells[1].trim().isNotEmpty) {
+      return bad('이름에 보이는 글자가 없어요. 보이지 않는 문자를 지우고 다시 입력해 주세요.');
+    }
+    if (relationRaw.isEmpty && relationText.trim().isNotEmpty) {
+      return bad('관계에 보이는 글자가 없어요. 보이지 않는 문자를 지우고 다시 입력해 주세요.');
     }
     if (person.length > 100) return bad('이름은 100자 이내로 입력해 주세요.');
     if (memo.length > 1000) return bad('메모는 1,000자 이내로 입력해 주세요.');

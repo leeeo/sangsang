@@ -4,10 +4,12 @@ import 'package:sqflite/sqflite.dart';
 
 const _table = 'ledger_import_undo';
 
+/// People created by the import are remembered with the relationship type the
+/// import gave them, so a type the user changed afterwards is kept.
 typedef LedgerImportUndo = ({
   String backup,
   List<String> transactions,
-  List<String> relationships,
+  List<({String id, String? type})> relationships,
 });
 
 Future<void> createLedgerImportUndo(DatabaseExecutor db) => db.execute('''
@@ -26,7 +28,10 @@ Future<void> saveLedgerImportUndo(
     'id': 1,
     'backup': undo.backup,
     'transaction_ids': jsonEncode(undo.transactions),
-    'relationship_ids': jsonEncode(undo.relationships),
+    'relationship_ids': jsonEncode([
+      for (final person in undo.relationships)
+        {'id': person.id, 'type': person.type},
+    ]),
   }, conflictAlgorithm: ConflictAlgorithm.replace);
 }
 
@@ -51,9 +56,15 @@ Future<int> consumeLedgerImportUndo(Transaction txn) async {
   final transactionIds = List<String>.from(
     jsonDecode(entry['transaction_ids'] as String) as List,
   );
-  final relationshipIds = List<String>.from(
-    jsonDecode(entry['relationship_ids'] as String) as List,
-  );
+  // Older entries are plain ids of people created without a type.
+  final byType = <String?, List<String>>{};
+  for (final person
+      in jsonDecode(entry['relationship_ids'] as String) as List) {
+    final (id, type) = person is Map
+        ? (person['id'] as String, person['type'] as String?)
+        : (person as String, null);
+    byType.putIfAbsent(type, () => []).add(id);
+  }
   var removed = 0;
   // Batch SQL parameter counts stay below the SQLite minimum variable limit.
   const chunk = 250;
@@ -65,20 +76,23 @@ Future<int> consumeLedgerImportUndo(Transaction txn) async {
       whereArgs: ids,
     );
   }
-  for (var i = 0; i < relationshipIds.length; i += chunk) {
-    final ids = relationshipIds.skip(i).take(chunk).toList();
-    await txn.delete(
-      'relationships',
-      where:
-          '''
-        id IN (${List.filled(ids.length, '?').join(',')})
-        AND notes IS NULL
-        AND NOT EXISTS (
-          SELECT 1 FROM transactions
-          WHERE transactions.counterparty_name = relationships.counterparty_name
-        )''',
-      whereArgs: ids,
-    );
+  for (final MapEntry(key: type, value: relationshipIds) in byType.entries) {
+    for (var i = 0; i < relationshipIds.length; i += chunk) {
+      final ids = relationshipIds.skip(i).take(chunk).toList();
+      await txn.delete(
+        'relationships',
+        where:
+            '''
+          id IN (${List.filled(ids.length, '?').join(',')})
+          AND ${type == null ? 'relationship_type IS NULL' : 'relationship_type = ?'}
+          AND notes IS NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM transactions
+            WHERE transactions.counterparty_name = relationships.counterparty_name
+          )''',
+        whereArgs: [...ids, ?type],
+      );
+    }
   }
   await txn.delete(_table);
   return removed;

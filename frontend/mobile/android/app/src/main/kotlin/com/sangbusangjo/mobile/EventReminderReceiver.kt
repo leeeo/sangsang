@@ -19,38 +19,43 @@ class EventReminderReceiver : BroadcastReceiver() {
         val now = System.currentTimeMillis()
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                rearm(context, times.filter { it > now })
+                val plan = ReminderTimes.bootPlan(times, now)
+                rearm(context, plan.upcoming)
+                if (plan.missed) show(context, "휴대폰이 꺼져 있던 동안 지난 경조사 알림이 있어요.")
             }
             fire -> {
                 // A stale alarm (cancelled or replaced meanwhile) is ignored.
-                val time = intent.getLongExtra("time", 0)
-                if (time !in times || time > now) return
+                if (!ReminderTimes.isDue(times, intent.getLongExtra("time", 0), now)) return
                 rearm(context, times.filter { it > now })
-                if (!allowed(context)) return
-                val manager = context.getSystemService(NotificationManager::class.java)
-                val open = PendingIntent.getActivity(
-                    context, notificationId, Intent(context, MainActivity::class.java),
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                )
-                val builder = if (Build.VERSION.SDK_INT >= 26) {
-                    Notification.Builder(context, channelId)
-                } else {
-                    @Suppress("DEPRECATION")
-                    Notification.Builder(context)
-                }
-                try {
-                    manager.notify(notificationId, builder
-                        .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                        .setContentTitle("상부상조")
-                        .setContentText("챙길 경조사 일정이 있어요.")
-                        .setVisibility(Notification.VISIBILITY_PRIVATE)
-                        .setContentIntent(open)
-                        .setAutoCancel(true)
-                        .build())
-                } catch (_: SecurityException) {
-                    // Permission can change between the check and delivery.
-                }
+                show(context, "챙길 경조사 일정이 있어요.")
             }
+        }
+    }
+
+    private fun show(context: Context, text: String) {
+        if (!allowed(context)) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val open = PendingIntent.getActivity(
+            context, notificationId, Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val builder = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(context, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(context)
+        }
+        try {
+            manager.notify(notificationId, builder
+                .setSmallIcon(android.R.drawable.ic_popup_reminder)
+                .setContentTitle("상부상조")
+                .setContentText(text)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build())
+        } catch (_: SecurityException) {
+            // Permission can change between the check and delivery.
         }
     }
 
@@ -61,12 +66,9 @@ class EventReminderReceiver : BroadcastReceiver() {
         private fun storage(context: Context) =
             AtomicFile(File(context.noBackupFilesDir, "event_reminder"))
 
-        private const val maxAlarms = 30
-
         /** Armed reminder times, one epoch-millisecond value per line. */
         fun pendingAll(context: Context): List<Long> = try {
-            storage(context).readFully().decodeToString().lines()
-                .mapNotNull { it.trim().toLongOrNull() }.sorted()
+            ReminderTimes.parse(storage(context).readFully().decodeToString())
         } catch (_: FileNotFoundException) {
             emptyList()
         }
@@ -105,7 +107,7 @@ class EventReminderReceiver : BroadcastReceiver() {
             }
             val stream = file.startWrite()
             try {
-                stream.write(times.joinToString("\n").encodeToByteArray())
+                stream.write(ReminderTimes.serialize(times).encodeToByteArray())
                 file.finishWrite(stream)
             } catch (e: Exception) {
                 file.failWrite(stream)
@@ -115,7 +117,7 @@ class EventReminderReceiver : BroadcastReceiver() {
         }
 
         fun schedule(context: Context, requested: List<Long>) {
-            val times = requested.distinct().sorted().take(maxAlarms)
+            val times = ReminderTimes.schedulable(requested)
             val old = pendingAll(context)
             try {
                 rearm(context, times)

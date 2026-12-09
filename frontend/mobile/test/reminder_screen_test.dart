@@ -181,17 +181,27 @@ void main() {
     expect(find.text('일정을 지웠어요.'), findsOneWidget);
   });
 
+  testWidgets('Android는 꺼져 있던 동안 지난 알림을 한 번 알려 준다고 안내한다', (tester) async {
+    final store = await _store(tester);
+    await _open(tester, store, FakeReminderPlatform());
+    expect(
+      find.textContaining('꺼져 있던 동안 지난 알림은 다시 켠 뒤 한 번 알려 드려요(3일 이내)'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('웹은 열었을 때 알려 준다는 사실을 숨기지 않는다', (tester) async {
     final store = await _store(tester);
     final platform = FakeReminderPlatform(scheduledDelivery: false);
     await _open(tester, store, platform);
-    expect(find.textContaining('웹에서는 앱을 열었을 때 알려 드려요'), findsOneWidget);
+    expect(find.textContaining('웹에서는 정한 시각 이후에 앱을 열면 알려 드려요'), findsOneWidget);
+    expect(find.textContaining('꺼져 있던 동안'), findsNothing);
     await tester.tap(find.byType(SwitchListTile));
     await tester.pumpAndSettle();
     expect(find.textContaining('브라우저의 알림 권한'), findsOneWidget);
     await tester.tap(find.text('권한 요청'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('웹에서는 앱을 열었을 때 알려 드려요.'), findsWidgets);
+    expect(find.textContaining('웹에서는 정한 시각 이후에 앱을 열면 알려 드려요.'), findsWidgets);
     expect(platform.scheduled, isNull, reason: '웹은 예약하지 않는다');
     expect(find.text('Android 알림 설정 열기'), findsNothing);
   });

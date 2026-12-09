@@ -124,7 +124,7 @@ class MainActivity : FlutterActivity() {
                             val times = (call.arguments as? List<*>)
                                 ?.map { (it as? Number)?.toLong() }
                             val now = System.currentTimeMillis()
-                            if (times == null || times.isEmpty() || times.size > 30 ||
+                            if (times == null || times.isEmpty() || times.size > ReminderTimes.maxAlarms ||
                                 times.any { it == null || it <= now } ||
                                 !EventReminderReceiver.allowed(this)
                             ) result.error("invalid", null, null)

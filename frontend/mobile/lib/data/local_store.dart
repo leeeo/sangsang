@@ -8,6 +8,7 @@ import '../models/analytics.dart';
 import 'backup_format.dart';
 import 'ledger_import.dart';
 import 'ledger_import_undo.dart';
+import 'visible_text.dart';
 import 'web_db_factory.dart';
 
 /// 로컬 우선 모드(APP_MODE=local)의 데이터 저장소 (기기 내 SQLite).
@@ -146,8 +147,10 @@ class LocalStore {
 
   static String _nowIso() => DateTime.now().toIso8601String();
 
-  static String? _emptyToNull(String? s) =>
-      (s == null || s.trim().isEmpty) ? null : s.trim();
+  static String? _emptyToNull(String? s) {
+    final text = s == null ? '' : visibleText(s);
+    return text.isEmpty ? null : text;
+  }
 
   // ── 프로필 (로컬 "계정") ────────────────────────────────────────────────
 
@@ -287,7 +290,7 @@ class LocalStore {
       var added = 0, skipped = 0, invalid = 0;
       final batch = txn.batch();
       final transactionIds = <String>[];
-      final relationshipIds = <String>[];
+      final relationships = <({String id, String? type})>[];
       for (final row in rows) {
         final key = row.key;
         if (key == null) {
@@ -309,7 +312,10 @@ class LocalStore {
         });
         if (row.person.isNotEmpty) {
           final relationshipId = _newId();
-          relationshipIds.add(relationshipId);
+          relationships.add((
+            id: relationshipId,
+            type: _emptyToNull(row.relation),
+          ));
           batch.insert('relationships', {
             'id': relationshipId, 'counterparty_name': row.person,
             'relationship_type': _emptyToNull(row.relation), 'created_at': now,
@@ -322,7 +328,7 @@ class LocalStore {
         await saveLedgerImportUndo(txn, (
           backup: jsonEncode(await _exportBackup(txn)),
           transactions: transactionIds,
-          relationships: relationshipIds,
+          relationships: relationships,
         ));
       }
       await batch.commit(noResult: true);
@@ -378,12 +384,14 @@ class LocalStore {
     String? relationshipType,
     String? notes,
   }) async {
+    final name = visibleText(counterpartyName);
+    if (name.isEmpty) throw const FormatException('이름에 보이는 글자가 없어요.');
     final db = await _database;
     final id = _newId();
     // 중복 이름이면 UNIQUE 제약으로 예외 발생 → 프로바이더가 실패 처리 (백엔드 400과 동일한 효과)
     await db.insert('relationships', {
       'id': id,
-      'counterparty_name': counterpartyName.trim(),
+      'counterparty_name': name,
       'relationship_type': _emptyToNull(relationshipType),
       'notes': _emptyToNull(notes),
       'created_at': _nowIso(),
