@@ -72,7 +72,7 @@ Future<int> consumeLedgerImportUndo(Transaction txn) async {
       where:
           '''
         id IN (${List.filled(ids.length, '?').join(',')})
-        AND relationship_type IS NULL AND notes IS NULL
+        AND notes IS NULL
         AND NOT EXISTS (
           SELECT 1 FROM transactions
           WHERE transactions.counterparty_name = relationships.counterparty_name

@@ -311,7 +311,8 @@ class LocalStore {
           final relationshipId = _newId();
           relationshipIds.add(relationshipId);
           batch.insert('relationships', {
-            'id': relationshipId, 'counterparty_name': row.person, 'created_at': now,
+            'id': relationshipId, 'counterparty_name': row.person,
+            'relationship_type': _emptyToNull(row.relation), 'created_at': now,
           }, conflictAlgorithm: ConflictAlgorithm.ignore);
         }
         added++;

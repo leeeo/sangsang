@@ -26,6 +26,7 @@ class LedgerImportPreview extends StatelessWidget {
     final duplicates = rows.where((r) => r.duplicate).length;
     final eligible = rows.length - invalid - duplicates;
     final pageCount = (rows.length / pageSize).ceil();
+    final showRelation = rows.any((r) => r.relation.isNotEmpty);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -54,6 +55,7 @@ class LedgerImportPreview extends StatelessWidget {
                   const DataColumn(label: Text('상태')),
                   for (final heading in LedgerImport.headers)
                     DataColumn(label: Text(heading)),
+                  if (showRelation) const DataColumn(label: Text('관계')),
                 ],
                 rows: [
                   for (final row in rows.skip(page * pageSize).take(pageSize))
@@ -90,6 +92,10 @@ class LedgerImportPreview extends StatelessWidget {
                                 '${value.characters.take(100)}…',
                               final value => value,
                             }, maxLines: 1),
+                          ),
+                        if (showRelation)
+                          DataCell(
+                            Text(row.relation.isEmpty ? '—' : row.relation),
                           ),
                       ],
                     ),
