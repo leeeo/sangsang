@@ -22,6 +22,15 @@ void main() {
     expect(conf, matches(RegExp(r'^ {4}server_tokens off;$', multiLine: true)));
   });
 
+  test('web nginx compresses the large text bundles at the origin', () {
+    final conf = _read('deploy/web/nginx.conf');
+    expect(conf, matches(RegExp(r'^ {4}gzip on;$', multiLine: true)));
+    // Every response carries "no-transform", which the default gzip_proxied would treat as "do not compress".
+    expect(conf, matches(RegExp(r'^ {4}gzip_proxied any;$', multiLine: true)));
+    final types = RegExp(r'^ {4}gzip_types (.+);$', multiLine: true).firstMatch(conf)!.group(1)!.split(' ');
+    expect(types, containsAll(['application/javascript', 'text/javascript', 'text/css', 'application/json', 'application/wasm']));
+  });
+
   test('the app keeps hash URLs, so no route depends on a server fallback', () {
     // usePathUrlStrategy()/setUrlStrategy() would turn /home into a server request: nginx would need the fallback back.
     final sources = Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'));
