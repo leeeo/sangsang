@@ -13,6 +13,7 @@ import '../../data/local_store.dart';
 import '../../models/category.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/delayed_spinner.dart';
+import 'ledger_import_mapping.dart';
 import 'ledger_import_preview.dart';
 
 class LedgerImportScreen extends StatefulWidget {
@@ -28,6 +29,10 @@ class LedgerImportScreen extends StatefulWidget {
 class _LedgerImportScreenState extends State<LedgerImportScreen> {
   LocalStore get _store => widget._storeOverride ?? LocalStore.instance;
 
+  ImportTable? _table;
+  ColumnMapping _mapping = const ColumnMapping();
+  List<Category> _categories = const [];
+  Set<LedgerKey> _existing = const {};
   List<ImportRow>? _rows;
   ({int added, int skipped, int invalid})? _result;
   String? _error;
@@ -98,6 +103,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
     final file = await pickImportFile(['xlsx', 'csv']);
     if (!mounted || file == null) return;
     setState(() {
+      _table = null;
       _rows = null;
       _result = null;
       _errorRows = const [];
@@ -113,19 +119,48 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
         .map(Category.fromJson)
         .toList();
     final keys = await store.existingLedgerKeys();
-    final rows = LedgerImport.parse(
-      bytes,
-      file.extension ?? '',
-      categories,
-      keys,
-    );
-    if (mounted) {
-      setState(() {
-        _rows = rows;
-        _errorRows = rows.where((r) => r.error != null).toList();
-      });
-    }
+    final extension = file.extension ?? '';
+    final table = LedgerImport.readTable(bytes, extension);
+    if (!mounted) return;
+    _categories = categories;
+    _existing = keys;
+    _connect(table, LedgerImport.guessMapping(table.headers));
   }, '파일을 열지 못했어요. 다시 선택해 주세요.');
+
+  /// Applies a column choice. Numeric Excel dates depend on the date column,
+  /// so the sheet is read again when that column changes.
+  void _connect(ImportTable table, ColumnMapping mapping) {
+    final dateColumn = mapping[ImportField.date];
+    var next = table;
+    if (!table.isCsv && dateColumn != table.dateColumn) {
+      next = LedgerImport.readTable(
+        table.bytes,
+        table.extension,
+        dateColumn: dateColumn,
+      );
+    }
+    final rows = mapping.complete
+        ? LedgerImport.parseTable(next, mapping, _categories, _existing)
+        : null;
+    setState(() {
+      _error = null;
+      _table = next;
+      _mapping = mapping;
+      _rows = rows;
+      _page = 0;
+      _errorRows = [...?rows?.where((r) => r.error != null)];
+    });
+  }
+
+  Future<void> _remap(ColumnMapping mapping) async {
+    final table = _table;
+    if (table == null) return;
+    try {
+      _connect(table, mapping);
+    } on FormatException catch (e) {
+      setState(() => _error = e.message);
+    }
+  }
 
   Future<bool> _confirm(
     String title,
@@ -163,6 +198,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
       if (!mounted) return;
       setState(() {
         _rows = null;
+        _table = null;
         _result = result;
         _canUndo = result.added > 0 || _canUndo;
       });
@@ -183,6 +219,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
         _canUndo = false;
         _result = null;
         _rows = null;
+        _table = null;
       });
       ScaffoldMessenger.of(
         context,
@@ -214,10 +251,10 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
                       const Text('파일은 이 기기에서만 읽어요. 내용을 확인한 뒤 장부에 저장할 수 있어요.'),
                       const SizedBox(height: 8),
                       const Text(
-                        '양식을 엑셀로 열어 첫 시트에 작성하세요.\n'
+                        '첫 시트의 첫 행에 열 제목이 있으면 가지고 있던 장부도 그대로 가져올 수 있어요. '
+                        '날짜·금액·받은/보낸은 꼭 필요하고, 이름·관계·분류·메모는 비워도 돼요.\n'
                         '날짜는 2026-11-28처럼, 방향은 보냄 또는 받음으로 적어 주세요.\n'
-                        '보낸 금액에 붙은 빼기(-)는 빼고 저장해요.\n'
-                        '이름·분류·메모는 비워도 돼요.',
+                        '보낸 금액에 붙은 빼기(-)는 빼고 저장해요.',
                       ),
                       const SizedBox(height: 8),
                       const Text('엑셀(.xlsx) 또는 CSV · 최대 5MB, 5,000행'),
@@ -286,6 +323,14 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
                       ),
                     ),
                   ),
+                ),
+              ],
+              if (_table case final table?) ...[
+                const SizedBox(height: 16),
+                LedgerImportMapping(
+                  table: table,
+                  mapping: _mapping,
+                  onChanged: _remap,
                 ),
               ],
               if (rows != null) ...[

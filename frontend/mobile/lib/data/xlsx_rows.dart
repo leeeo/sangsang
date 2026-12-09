@@ -5,11 +5,22 @@ import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 import 'package:xml/xml_events.dart';
 
-typedef SheetRow = ({int number, List<String> cells, bool hasFormula});
+typedef SheetRow = ({int number, List<String> cells, Set<int> formulaColumns});
+
+extension SheetRowFormula on SheetRow {
+  bool get hasFormula => formulaColumns.isNotEmpty;
+}
 
 /// Reads values only, from the first worksheet. No file extraction, formula
 /// evaluation, cached formula values, or resolution outside the workbook.
-List<SheetRow> xlsxRows(Uint8List bytes, int maxRows, int columns) {
+/// Numeric cells of [dateColumn] below the header become ISO dates; pass null
+/// to read every cell as its stored value.
+List<SheetRow> xlsxRows(
+  Uint8List bytes,
+  int maxRows,
+  int columns, {
+  int? dateColumn = 0,
+}) {
   final zip = _WorkbookZip(bytes);
   const macroError = FormatException(
     '매크로 파일은 가져올 수 없어요. 매크로 없이 .xlsx로 저장해 주세요.',
@@ -57,7 +68,7 @@ List<SheetRow> xlsxRows(Uint8List bytes, int maxRows, int columns) {
     }
     previous = number;
     final cells = List.filled(columns, '');
-    var formula = false;
+    final formulaColumns = <int>{};
     var previousColumn = -1;
     for (final cell in row.childElements.where((e) => e.name.local == 'c')) {
       final ref = cell.getAttribute('r');
@@ -80,7 +91,7 @@ List<SheetRow> xlsxRows(Uint8List bytes, int maxRows, int columns) {
       }
       previousColumn = column;
       final hasFormula = _child(cell, 'f') != null;
-      formula |= hasFormula;
+      if (hasFormula) formulaColumns.add(column);
       final type = cell.getAttribute('t');
       final value = _child(cell, 'v')?.innerText ?? '';
       final String text;
@@ -94,7 +105,9 @@ List<SheetRow> xlsxRows(Uint8List bytes, int maxRows, int columns) {
         text = strings[index];
       } else if (type == 'inlineStr') {
         text = _richText(_child(cell, 'is') ?? cell);
-      } else if (column == 0 && number != 1 && (type == null || type == 'n')) {
+      } else if (column == dateColumn &&
+          number != 1 &&
+          (type == null || type == 'n')) {
         text = _serialDate(value, base1904);
       } else {
         text = value;
@@ -102,10 +115,10 @@ List<SheetRow> xlsxRows(Uint8List bytes, int maxRows, int columns) {
       if (column < columns) {
         cells[column] = text;
       } else if (text.length > 2048 || text.trim().isNotEmpty) {
-        throw const FormatException('양식에 없는 열에 값이 있어요.');
+        throw FormatException('엑셀은 $columns열까지 읽을 수 있어요.');
       }
     }
-    result.add((number: number, cells: cells, hasFormula: formula));
+    result.add((number: number, cells: cells, formulaColumns: formulaColumns));
   }
   return result;
 }

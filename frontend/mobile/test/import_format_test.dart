@@ -199,7 +199,7 @@ void main() {
     );
     final report = LedgerImport.errorCsv(rows);
     expect(report, startsWith('\uFEFF'));
-    expect(report, contains(",오류 합성,0,받음,,'=1+2,금액"));
+    expect(report, contains(",오류 합성,0,받음,,'=1+2,,금액"));
     expect(report, isNot(contains('정상 합성')));
   });
 
