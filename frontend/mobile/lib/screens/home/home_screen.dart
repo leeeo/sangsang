@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:leeeo_ads/leeeo_ads.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_config.dart';
+import '../../data/event_reminders.dart';
+import '../../data/reminder_platform.dart';
 import '../../monetization/ads.dart';
 import '../../providers/analytics_provider.dart';
 import '../../providers/auth_provider.dart';
@@ -32,6 +36,18 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+    if (kIsWeb && AppConfig.isLocal) unawaited(_announceReminders());
+  }
+
+  /// The web cannot fire a reminder while closed, so due ones are announced
+  /// when the app opens. Failing must never get in the way of the ledger.
+  Future<void> _announceReminders() async {
+    try {
+      await announceDueReminders(
+        await EventReminderStore.open(),
+        ReminderPlatform.current(),
+      );
+    } catch (_) {}
   }
 
   Future<void> _refresh() async {

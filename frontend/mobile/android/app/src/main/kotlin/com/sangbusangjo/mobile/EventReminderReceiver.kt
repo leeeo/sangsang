@@ -15,15 +15,17 @@ import java.io.FileNotFoundException
 
 class EventReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val time = pending(context) ?: return
+        val times = pendingAll(context)
         val now = System.currentTimeMillis()
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                if (time > now) arm(context, time) else storage(context).delete()
+                rearm(context, times.filter { it > now })
             }
             fire -> {
-                if (time != intent.getLongExtra("time", 0) || time > now) return
-                storage(context).delete()
+                // A stale alarm (cancelled or replaced meanwhile) is ignored.
+                val time = intent.getLongExtra("time", 0)
+                if (time !in times || time > now) return
+                rearm(context, times.filter { it > now })
                 if (!allowed(context)) return
                 val manager = context.getSystemService(NotificationManager::class.java)
                 val open = PendingIntent.getActivity(
@@ -59,10 +61,14 @@ class EventReminderReceiver : BroadcastReceiver() {
         private fun storage(context: Context) =
             AtomicFile(File(context.noBackupFilesDir, "event_reminder"))
 
-        fun pending(context: Context): Long? = try {
-            storage(context).readFully().decodeToString().toLongOrNull()
+        private const val maxAlarms = 30
+
+        /** Armed reminder times, one epoch-millisecond value per line. */
+        fun pendingAll(context: Context): List<Long> = try {
+            storage(context).readFully().decodeToString().lines()
+                .mapNotNull { it.trim().toLongOrNull() }.sorted()
         } catch (_: FileNotFoundException) {
-            null
+            emptyList()
         }
 
         fun allowed(context: Context): Boolean {
@@ -90,17 +96,31 @@ class EventReminderReceiver : BroadcastReceiver() {
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, alarmIntent(context, time))
         }
 
-        fun schedule(context: Context, time: Long) {
+        /** Writes the remaining times (or removes the file) and arms the next. */
+        private fun rearm(context: Context, times: List<Long>) {
             val file = storage(context)
-            val old = pending(context)
+            if (times.isEmpty()) {
+                file.delete()
+                return
+            }
             val stream = file.startWrite()
             try {
-                stream.write(time.toString().encodeToByteArray())
-                arm(context, time)
+                stream.write(times.joinToString("\n").encodeToByteArray())
                 file.finishWrite(stream)
             } catch (e: Exception) {
                 file.failWrite(stream)
-                if (old != null) arm(context, old)
+                throw e
+            }
+            arm(context, times.first())
+        }
+
+        fun schedule(context: Context, requested: List<Long>) {
+            val times = requested.distinct().sorted().take(maxAlarms)
+            val old = pendingAll(context)
+            try {
+                rearm(context, times)
+            } catch (e: Exception) {
+                old.firstOrNull()?.let { arm(context, it) }
                 throw e
             }
         }

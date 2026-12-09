@@ -96,7 +96,6 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
-                        "pending" -> result.success(EventReminderReceiver.pending(this))
                         "allowed" -> result.success(EventReminderReceiver.allowed(this))
                         "requestPermission" -> {
                             if (Build.VERSION.SDK_INT >= 33 &&
@@ -121,13 +120,16 @@ class MainActivity : FlutterActivity() {
                                 .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
                             result.success(null)
                         }
-                        "schedule" -> {
-                            val whenMs = (call.arguments as? Number)?.toLong()
-                            if (whenMs == null || whenMs <= System.currentTimeMillis() ||
+                        "scheduleAll" -> {
+                            val times = (call.arguments as? List<*>)
+                                ?.map { (it as? Number)?.toLong() }
+                            val now = System.currentTimeMillis()
+                            if (times == null || times.isEmpty() || times.size > 30 ||
+                                times.any { it == null || it <= now } ||
                                 !EventReminderReceiver.allowed(this)
                             ) result.error("invalid", null, null)
                             else {
-                                EventReminderReceiver.schedule(this, whenMs)
+                                EventReminderReceiver.schedule(this, times.filterNotNull())
                                 result.success(null)
                             }
                         }
