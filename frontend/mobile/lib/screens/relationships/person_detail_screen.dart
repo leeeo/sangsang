@@ -9,6 +9,7 @@ import '../../widgets/record_tile.dart';
 import '../transactions/transaction_form_screen.dart';
 import 'person_history_widgets.dart';
 import 'relationship_form_screen.dart';
+import 'thanks_card_screen.dart';
 
 class PersonDetailScreen extends StatefulWidget {
   final PersonHistory person;
@@ -128,6 +129,20 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                                     ),
                               icon: const Icon(Icons.edit_outlined),
                               label: const Text('이 사람과 마음 기록'),
+                            ),
+                            const SizedBox(height: 8),
+                            OutlinedButton.icon(
+                              key: const ValueKey('person-detail-thanks'),
+                              onPressed: () => Navigator.push<void>(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ThanksCardScreen(
+                                    recipientName: _person.displayName,
+                                  ),
+                                ),
+                              ),
+                              icon: const Icon(Icons.mail_outline),
+                              label: const Text('감사 카드 보내기'),
                             ),
                             if (canSave) ...[
                               const SizedBox(height: 8),

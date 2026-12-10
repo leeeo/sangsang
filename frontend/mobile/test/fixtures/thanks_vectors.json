@@ -1,0 +1,246 @@
+{
+ "events": [
+  {
+   "code": "w",
+   "label": "결혼",
+   "title": "결혼 감사",
+   "solemn": false
+  },
+  {
+   "code": "d",
+   "label": "돌잔치",
+   "title": "돌잔치 감사",
+   "solemn": false
+  },
+  {
+   "code": "o",
+   "label": "개업",
+   "title": "개업 감사",
+   "solemn": false
+  },
+  {
+   "code": "b",
+   "label": "생일",
+   "title": "생일 감사",
+   "solemn": false
+  },
+  {
+   "code": "c",
+   "label": "부고 답례",
+   "title": "조문 감사",
+   "solemn": true
+  }
+ ],
+ "valid": [
+  {
+   "name": "wedding full",
+   "fragment": "1dx8wH-yngOuvvB_siJjslYTsmYAg66-87KSAH-uwlOyBmOyLoCDspJHsl5Drj4Qg7KCA7Z2s7J2YIOqysO2YvOydhCDstpXtlZjtlbQg7KO87IWU7IScIOqzoOunmeyKteuLiOuLpC4g67O064K0IOyjvOyLoCDrp4jsnYwg7Jik656YIOq4sOyWte2VmOupsCDsnpgg7IK06rKg7Iq164uI64ukLg",
+   "code": "w",
+   "theme": 0,
+   "to": "지민",
+   "from": "수아와 민준",
+   "message": "바쁘신 중에도 저희의 결혼을 축하해 주셔서 고맙습니다. 보내 주신 마음 오래 기억하며 잘 살겠습니다.",
+   "canonical": true
+  },
+  {
+   "name": "dol theme 1",
+   "fragment": "1ZB8xH-2VmOycpB_slYTruaAg7JeE66eIH-yZgCDso7zshZTshJwg6rOg66eZ7Iq164uI64ukLg",
+   "code": "d",
+   "theme": 1,
+   "to": "하윤",
+   "from": "아빠 엄마",
+   "message": "와 주셔서 고맙습니다.",
+   "canonical": true
+  },
+  {
+   "name": "opening theme 2",
+   "fragment": "1bx8yHx_sgqzrnpHssYQg7Lm07Y6YH-ydkeybkCDrjZXrtoTsl5Ag66y47J2EIOyXtOyXiOyKteuLiOuLpC4g6rOg66eZ7Iq164uI64ukLg",
+   "code": "o",
+   "theme": 2,
+   "to": "",
+   "from": "사랑채 카페",
+   "message": "응원 덕분에 문을 열었습니다. 고맙습니다.",
+   "canonical": true
+  },
+  {
+   "name": "birthday no names",
+   "fragment": "1Yh8wHx8f7LaV7ZWY7ZW0IOyjvOyFlOyEnCDqs6Drp5nsirXri4jri6Qu",
+   "code": "b",
+   "theme": 0,
+   "to": "",
+   "from": "",
+   "message": "축하해 주셔서 고맙습니다.",
+   "canonical": true
+  },
+  {
+   "name": "condolence",
+   "fragment": "1Yx8wH-q5gOyYge2YuB_snKDqsIDsobEg7J2864-ZH-uwlOyBmOyLoCDspJHsl5Drj4Qg67mI7IaM66W8IOywvuyVhCDsnITroZztlbQg7KO87IWU7IScIOq5iuydtCDqsJDsgqzrk5zrpr3ri4jri6QuIOuNleu2hOyXkCDsnqXroYDrpbwg66y07IKs7Z6IIOuniOyzpOyKteuLiOuLpC4g64qYIO2PieyViO2VmOyLnOq4sOulvCDrsJTrno3ri4jri6Qu",
+   "code": "c",
+   "theme": 0,
+   "to": "김영호",
+   "from": "유가족 일동",
+   "message": "바쁘신 중에도 빈소를 찾아 위로해 주셔서 깊이 감사드립니다. 덕분에 장례를 무사히 마쳤습니다. 늘 평안하시기를 바랍니다.",
+   "canonical": true
+  },
+  {
+   "name": "condolence theme 2 is forced to 0",
+   "fragment": "1Yx8yHx8f6rmK7J20IOqwkOyCrOuTnOumveuLiOuLpC4",
+   "code": "c",
+   "theme": 2,
+   "to": "",
+   "from": "",
+   "message": "깊이 감사드립니다.",
+   "canonical": false
+  },
+  {
+   "name": "newline and emoji kept",
+   "fragment": "1dx8xH-yngOuvvB8f7LKrIOykhOyeheuLiOuLpC4K65GY7Ke4IOykhOyeheuLiOuLpC4g8J-Yig",
+   "code": "w",
+   "theme": 1,
+   "to": "지민",
+   "from": "",
+   "message": "첫 줄입니다.\n둘째 줄입니다. 😊",
+   "canonical": true
+  },
+  {
+   "name": "120 chars",
+   "fragment": "1dx8wHx8f6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA",
+   "code": "w",
+   "theme": 0,
+   "to": "",
+   "from": "",
+   "message": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "canonical": true
+  },
+  {
+   "name": "12 char names",
+   "fragment": "1dx8wH-qwgOqwgOqwgOqwgOqwgOqwgOqwgOqwgOqwgOqwgOqwgOqwgB_rgpjrgpjrgpjrgpjrgpjrgpjrgpjrgpjrgpjrgpjrgpjrgpgf6rOg66eZ7Iq164uI64ukLg",
+   "code": "w",
+   "theme": 0,
+   "to": "가가가가가가가가가가가가",
+   "from": "나나나나나나나나나나나나",
+   "message": "고맙습니다.",
+   "canonical": true
+  }
+ ],
+ "bad": [
+  {
+   "name": "empty",
+   "fragment": ""
+  },
+  {
+   "name": "version only",
+   "fragment": "1"
+  },
+  {
+   "name": "wrong version",
+   "fragment": "2dx8wHx8f6rOg66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "not base64url",
+   "fragment": "1!!!!"
+  },
+  {
+   "name": "impossible length",
+   "fragment": "1abcde"
+  },
+  {
+   "name": "invalid utf8",
+   "fragment": "1__4fMA"
+  },
+  {
+   "name": "four parts",
+   "fragment": "1dx8wHx_qs6Drp5nsirXri4jri6Qu"
+  },
+  {
+   "name": "six parts",
+   "fragment": "1dx8wHx8f6rOg66eZ7Iq164uI64ukLh94"
+  },
+  {
+   "name": "unknown event",
+   "fragment": "1eB8wHx8f6rOg66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "theme out of range",
+   "fragment": "1dx8zHx8f6rOg66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "theme with zero pad",
+   "fragment": "1dx8wMR8fH-qzoOunmeyKteuLiOuLpC4"
+  },
+  {
+   "name": "theme not a number",
+   "fragment": "1dx9hHx8f6rOg66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "empty message",
+   "fragment": "1dx8wHx8f"
+  },
+  {
+   "name": "blank message",
+   "fragment": "1dx8wHx8fICAg"
+  },
+  {
+   "name": "message 121 chars",
+   "fragment": "1dx8wHx8f6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA6rCA"
+  },
+  {
+   "name": "name 13 chars",
+   "fragment": "1dx8wH-qwgOqwgOqwgOqwgOqwgOqwgOqwgOqwgOqwgOqwgOqwgOqwgOqwgB8f6rOg66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "control char in name",
+   "fragment": "1dx8wH-yngAfrr7wfH-qzoOunmeyKteuLiOuLpC4"
+  },
+  {
+   "name": "bidi override in message",
+   "fragment": "1dx8wHx8f6rOg66eZ7Iq164uI64uk4oCuLg"
+  },
+  {
+   "name": "zero width in name",
+   "fragment": "1dx8wH-yngOKAi-uvvB8f6rOg66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "message padded with space",
+   "fragment": "1dx8wHx8fIOqzoOunmeyKteuLiOuLpC4"
+  },
+  {
+   "name": "amount in message",
+   "fragment": "1dx8wHx8f7LaV7J2Y6riIIDPrp4zsm5Ag6rCQ7IKs7ZWp64uI64ukLg"
+  },
+  {
+   "name": "amount in name",
+   "fragment": "1dx8wHzMwLDAwMOybkB8f6rOg66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "phone in message",
+   "fragment": "1dx8wHx8f7Jew65297J2AIDAxMC0xMjM0LTU2Nzgg66GcIOyjvOyEuOyalC4"
+  },
+  {
+   "name": "too long fragment",
+   "fragment": "1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  }
+ ],
+ "amountRejected": [
+  "3만원",
+  "30,000원",
+  "30000 원",
+  "5천원",
+  "1억",
+  "10000krw",
+  "오만원",
+  "십만 원",
+  "010-1234-5678",
+  "010 1234 5678",
+  "110-123-456789",
+  "01012345678"
+ ],
+ "amountAllowed": [
+  "2026년 12월에 만나요.",
+  "소중한 마음 잊지 않을게요.",
+  "원래 계획대로 잘 마쳤습니다.",
+  "3일 동안 감사했습니다.",
+  "10명이 함께해 주셨어요.",
+  "12월 25일 오후 2시"
+ ]
+}
