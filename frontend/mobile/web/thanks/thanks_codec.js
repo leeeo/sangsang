@@ -17,7 +17,16 @@
   };
 
   var CONTROLS = /[\u0000-\u001f\u007f-\u009f]/;
-  var INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
+  var INVISIBLE = /[\u00ad\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u206f\ufeff\u{e0000}-\u{e007f}]/u;
+  var ZALGO = /[\u0300-\u036f]{4,}/;
+  var PICTOGRAPH = /[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
+  var AMOUNT_UNIT = /\d[\d,.]*\s*(?:원|만|천|억|won|krw|usd|eur|jpy|달러|불|엔|위안)/i;
+  var CURRENCY = /[₩$€£¥]\s*\d|\d\s*[₩$€£¥]|(?:usd|krw|eur|jpy)\s*\d/i;
+  var KOREAN_AMOUNT = /(?:[일이삼사오육칠팔구]?[십백천만억])+[일이삼사오육칠팔구]?\s*원/;
+  var DATE = /(^|\D)(?:19|20)\d{2}[-./ ]\d{1,2}[-./ ]\d{1,2}(?!\d)/g;
+  var NUMBER = /\d(?:[ \-.]?\d){7,}/;
+  var ND = /\p{Nd}/gu;
+  var LINK = /https?|www\.|:\/\/|@|[a-z0-9][a-z0-9-]*\.[a-z]{2,}/i;
 
   function length(value) {
     return Array.from(value).length;
@@ -28,11 +37,26 @@
     return CONTROLS.test(probe) || INVISIBLE.test(value);
   }
 
+  function fold(text) {
+    return text.normalize('NFKC');
+  }
+
+  /** 금액·전화번호·계좌 꼴. 날짜·연도·'일원' 같은 낱말은 통과. Dart amountLikeReason과 같은 규칙. */
   function amountLike(text) {
-    var flat = text.replace(/\s+/g, ' ');
-    return /\d[\d,.]*\s*(?:원|만|천|억|won|krw)/i.test(flat) ||
-      /[일이삼사오육칠팔구십백천만억]+\s*원/.test(flat) ||
-      /\d(?:[ \-.,]?\d){6,}/.test(flat);
+    var flat = fold(text).replace(/\s+/g, ' ');
+    if (AMOUNT_UNIT.test(flat) || CURRENCY.test(flat) || KOREAN_AMOUNT.test(flat)) return true;
+    var noDates = flat.replace(DATE, '$1 ');
+    if (NUMBER.test(noDates)) return true;
+    var digits = noDates.match(ND) || [];
+    return digits.some(function (d) { return d.codePointAt(0) > 0x7f; });
+  }
+
+  function linkLike(text) {
+    return LINK.test(fold(text));
+  }
+
+  function badText(text, solemn) {
+    return amountLike(text) || linkLike(text) || ZALGO.test(text) || (solemn && PICTOGRAPH.test(text));
   }
 
   function utf8(body) {
@@ -62,7 +86,7 @@
       var to = parts[2], from = parts[3], message = parts[4];
       if (!message.trim() || message !== message.trim() || length(message) > MAX_MESSAGE) return null;
       if (length(to) > MAX_NAME || length(from) > MAX_NAME) return null;
-      if (amountLike(to) || amountLike(from) || amountLike(message)) return null;
+      if (badText(to, event.solemn) || badText(from, event.solemn) || badText(message, event.solemn)) return null;
       return {
         code: parts[0], title: event.title, solemn: event.solemn,
         theme: event.solemn ? 0 : theme, to: to, from: from, message: message

@@ -121,6 +121,26 @@
    "from": "나나나나나나나나나나나나",
    "message": "고맙습니다.",
    "canonical": true
+  },
+  {
+   "name": "dates, years and the word 일원 pass",
+   "fragment": "1dx8wHx8f6rCA7KGx7J2YIOydvOybkOydtCDrkJjslrQg7KO87IWU7IScIDIwMjYtMTItMTDsl5Ag7JmAIOyjvOyFlOyEnCDqs6Drp5nsirXri4jri6Qu",
+   "code": "w",
+   "theme": 0,
+   "to": "",
+   "from": "",
+   "message": "가족의 일원이 되어 주셔서 2026-12-10에 와 주셔서 고맙습니다.",
+   "canonical": true
+  },
+  {
+   "name": "funeral keeps a plain mark",
+   "fragment": "1Yx8wHx8f7IK86rCAIOKAuyDquYrsnbQg6rCQ7IKs65Oc66a964uI64ukLg",
+   "code": "c",
+   "theme": 0,
+   "to": "",
+   "from": "",
+   "message": "삼가 ※ 깊이 감사드립니다.",
+   "canonical": true
   }
  ],
  "bad": [
@@ -219,6 +239,82 @@
   {
    "name": "too long fragment",
    "fragment": "1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  {
+   "name": "full-width amount",
+   "fragment": "1dx8wHx8f77yV77yQLO-8kO-8kO-8kOybkCDrs7TrgrQg7KO87IWU7IScIOqzoOunmeyKteuLiOuLpC4"
+  },
+  {
+   "name": "full-width phone",
+   "fragment": "1dx8wHx8f77yQ77yR77yQ77yR77yS77yT77yU77yV77yW77yX77yY"
+  },
+  {
+   "name": "dollar sign",
+   "fragment": "1dx8wHx8fJDUwIOqzoOunmeyKteuLiOuLpC4"
+  },
+  {
+   "name": "won sign",
+   "fragment": "1dx8wHx8f4oKpNTAwMDAg6rOg66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "usd word",
+   "fragment": "1dx8wHx8fVVNEIDUwIOqzoOunmeyKteuLiOuLpC4"
+  },
+  {
+   "name": "dollar word",
+   "fragment": "1dx8wHx8fNTDri6zrn6wg6rOg66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "url with scheme",
+   "fragment": "1dx8wHx8faHR0cDovL2EuZXhhbXBsZSDsl5DshJwg7ZmV7J247ZWY7IS47JqU"
+  },
+  {
+   "name": "www link",
+   "fragment": "1dx8wHx8fd3d3LmV4YW1wbGUuY29t"
+  },
+  {
+   "name": "bare domain",
+   "fragment": "1dx8wHx8fZXhhbXBsZS5jb20g7Jy866GcIOyYpOyEuOyalA"
+  },
+  {
+   "name": "email",
+   "fragment": "1dx8wHx8fYUBiLmNv"
+  },
+  {
+   "name": "url in name",
+   "fragment": "1dx8wH2EuZXhhbXBsZR8f6rOg66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "funeral emoji",
+   "fragment": "1Yx8wHx8f7IK86rCAIPCfmKIg6rCQ7IKs65Oc66a964uI64ukLg"
+  },
+  {
+   "name": "funeral heart",
+   "fragment": "1Yx8wHx8f4pmlIOqwkOyCrOuTnOumveuLiOuLpC4"
+  },
+  {
+   "name": "funeral emoji in name",
+   "fragment": "1Yx8wH_CfmKIfH-q5iuydtCDqsJDsgqzrk5zrpr3ri4jri6Qu"
+  },
+  {
+   "name": "soft hyphen",
+   "fragment": "1dx8wHx8f6rOgwq3rp5nsirXri4jri6Qu"
+  },
+  {
+   "name": "word joiner",
+   "fragment": "1dx8wHx8f6rOg4oGg66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "tag character",
+   "fragment": "1dx8wHx8f6rOg86CBgeunmeyKteuLiOuLpC4"
+  },
+  {
+   "name": "line separator",
+   "fragment": "1dx8wHx8f6rOg4oCo66eZ7Iq164uI64ukLg"
+  },
+  {
+   "name": "stacked combining marks",
+   "fragment": "1dx8wHx8f6rOgzIHMgsyDzITMheunmeyKteuLiOuLpC4"
   }
  ],
  "amountRejected": [
@@ -233,7 +329,16 @@
   "010-1234-5678",
   "010 1234 5678",
   "110-123-456789",
-  "01012345678"
+  "01012345678",
+  "５０,０００원",
+  "０１０１２３４５６７８",
+  "$50",
+  "₩50000",
+  "USD 50",
+  "50달러",
+  "①만원",
+  "𝟓𝟎𝟎𝟎𝟎원",
+  "٥٠٠٠٠"
  ],
  "amountAllowed": [
   "2026년 12월에 만나요.",
@@ -241,6 +346,34 @@
   "원래 계획대로 잘 마쳤습니다.",
   "3일 동안 감사했습니다.",
   "10명이 함께해 주셨어요.",
-  "12월 25일 오후 2시"
+  "12월 25일 오후 2시",
+  "2026-12-10에 와 주셔서 고맙습니다.",
+  "가족의 일원이 되어 주셔서 고맙습니다.",
+  "2026.12.10",
+  "2026/12/10",
+  "구원받은 기분이에요.",
+  "12월 25일"
+ ],
+ "urlRejected": [
+  "http://a.example",
+  "https://x",
+  "www.example.com",
+  "example.com",
+  "a@b.co",
+  "naver.me/abc"
+ ],
+ "urlAllowed": [
+  "감사합니다.",
+  "고맙습니다. 또 봬요.",
+  "2026년 12월."
+ ],
+ "pictographRejected": [
+  "삼가 😢 감사",
+  "♥ 감사",
+  "✝️ 평안"
+ ],
+ "pictographAllowed": [
+  "삼가 ※ 감사드립니다.",
+  "평안하시기를 바랍니다."
  ]
 }

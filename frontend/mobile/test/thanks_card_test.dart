@@ -69,6 +69,30 @@ void main() {
     }
   });
 
+  test('links are refused in every field; funeral cards refuse pictographs', () {
+    for (final text in (_vectors()['urlRejected'] as List).cast<String>()) {
+      expect(ThanksCard.linkLike(text), isTrue, reason: text);
+      expect(ThanksCard(event: ThanksEvent.wedding, message: '보세요 $text').fragment, isNull, reason: text);
+      expect(ThanksCard(event: ThanksEvent.wedding, to: text, message: '고맙습니다.').fragment, isNull, reason: text);
+    }
+    for (final text in (_vectors()['urlAllowed'] as List).cast<String>()) {
+      expect(ThanksCard.linkLike(text), isFalse, reason: text);
+    }
+    for (final text in (_vectors()['pictographRejected'] as List).cast<String>()) {
+      expect(ThanksCard(event: ThanksEvent.condolence, message: text).fragment, isNull, reason: text);
+    }
+    expect(ThanksCard(event: ThanksEvent.wedding, message: '축하해 주셔서 고맙습니다 😊').fragment, isNotNull);
+    for (final text in (_vectors()['pictographAllowed'] as List).cast<String>()) {
+      expect(ThanksCard(event: ThanksEvent.condolence, message: text).fragment, isNotNull, reason: text);
+    }
+  });
+
+  test('stacked combining marks and zero-width characters never reach the link', () {
+    expect(ThanksCard(event: ThanksEvent.wedding, message: '고\u0301\u0302\u0303\u0304\u0305맙습니다.').fragment, isNull);
+    final card = ThanksCard(event: ThanksEvent.wedding, message: '고\u00ad맙\u2060습\u{e0041}니\u2028다.');
+    expect(ThanksCard.decode(card.fragment!)!.message, '고맙습니다.');
+  });
+
   test('the card carries no ledger fields: a link built from a card holds only the five allowed values', () {
     final card = ThanksCard(event: ThanksEvent.wedding, to: '지민', from: '민준', message: '고맙습니다.');
     final link = thanksCardLink('https://sangsang.leeeo.app', card)!;
@@ -129,5 +153,8 @@ void main() {
     expect(page, isNot(matches(RegExp(r'<script(?![^>]*\bsrc=)[^>]*>'))), reason: 'the CSP allows no inline script');
     expect(page, isNot(matches(RegExp(r'(src|href)="https?://'))));
     expect(page, contains('noindex'));
+    expect(script, isNot(contains('장부')), reason: 'the card must not tell the recipient about a ledger');
+    final css = File('web/thanks/thanks.css').readAsStringSync();
+    expect(css, isNot(contains('settle')), reason: 'the funeral card has no motion');
   });
 }

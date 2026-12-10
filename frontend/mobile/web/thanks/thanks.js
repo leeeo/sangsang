@@ -40,7 +40,7 @@
     if (card.from) node.appendChild(el('p', 'from', card.from + ' 드림'));
     if (!card.solemn) {
       var promo = el('p', 'promo');
-      var link = el('a', '', '상부상조 · 경조사비 장부');
+      var link = el('a', '', '상부상조로 만든 카드');
       link.href = 'https://sangsang.leeeo.app/';
       link.rel = 'noopener noreferrer';
       promo.appendChild(link);

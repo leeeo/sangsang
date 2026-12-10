@@ -66,10 +66,14 @@ class _ThanksCardScreenState extends State<ThanksCardScreen> {
   Future<void> _share() async {
     final link = _link;
     if (link == null) return;
-    final to = _card.to.isEmpty ? '' : '${_card.to}님께 ';
+    final name = _card.to.trim();
+    // 조문 감사는 어르신·조문 맥락에 맞게 합쇼체로 쓴다.
+    final intro = _event.solemn
+        ? '${name.isEmpty ? '' : '$name님께 '}감사의 인사를 전합니다.'
+        : '${name.isEmpty ? '' : '$name님께 '}감사 카드를 보내요.';
     await showTextShareDialog(
       context,
-      text: '$to감사 카드를 보내요.\n$link',
+      text: '$intro\n$link',
       customTitle: '감사 카드 보내기',
     );
   }

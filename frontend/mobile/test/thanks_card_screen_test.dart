@@ -89,6 +89,32 @@ void main() {
     expect(find.text('조문 감사'), findsOneWidget);
   });
 
+  testWidgets('a funeral card is shared with a formal sentence', (tester) async {
+    await _openDetail(tester);
+    await tester.ensureVisible(_key('person-detail-thanks'));
+    await tester.tap(_key('person-detail-thanks'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('thanks-event-c'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(_key('thanks-share'));
+    await tester.tap(_key('thanks-share'));
+    await tester.pumpAndSettle();
+    final shared = tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+    expect(shared, startsWith('예시 하나님께 감사의 인사를 전합니다.'));
+    expect(shared, isNot(contains('보내요')));
+  });
+
+  testWidgets('a link in the message is refused with a friendly error', (tester) async {
+    await _openDetail(tester);
+    await tester.ensureVisible(_key('person-detail-thanks'));
+    await tester.tap(_key('person-detail-thanks'));
+    await tester.pumpAndSettle();
+    await tester.enterText(_key('thanks-message'), '고맙습니다 www.example.com');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('링크나 인터넷 주소'), findsOneWidget);
+    expect(tester.widget<FilledButton>(_key('thanks-share')).onPressed, isNull);
+  });
+
   testWidgets('an edited message is kept when the event changes; an amount blocks sharing', (tester) async {
     await _openDetail(tester);
     await tester.ensureVisible(_key('person-detail-thanks'));

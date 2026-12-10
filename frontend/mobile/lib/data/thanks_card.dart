@@ -3,11 +3,12 @@ import 'dart:convert';
 /// 감사 카드의 내용은 링크의 `#` 뒤에만 담긴다(서버로 가지 않는다).
 /// 형식: `1` + base64url(UTF-8 `행사\x1f스타일\x1f받는분\x1f보내는분\x1f메시지`).
 /// 받는 쪽 해석기는 web/thanks/thanks_codec.js이며, test/fixtures/thanks_vectors.json을 둘이 같이 검증한다.
-/// 장부 데이터(금액·메모·연락처)를 받는 인자가 아예 없고, 문구에 금액·전화번호 꼴이 있으면 거부한다.
+/// 장부 데이터(금액·메모·연락처)를 받는 인자가 아예 없고, 문구에 금액·전화번호·인터넷 주소 꼴이 있으면 거부한다.
+/// 검사 전에 글자를 호환 정규화(NFKC)한다: 받는 쪽은 `normalize('NFKC')`, 여기서는 쓰는 범위만 직접 접는다.
 enum ThanksEvent {
   wedding('w', '결혼', '결혼 감사', false, '바쁘신 중에도 저희의 결혼을 축하해 주셔서 고맙습니다. 보내 주신 마음 오래 기억하며 잘 살겠습니다.'),
-  dol('d', '돌잔치', '돌잔치 감사', false, '아이의 첫 생일을 함께 기뻐해 주셔서 고맙습니다. 건강하게 잘 자라도록 곁에서 잘 돌보겠습니다.'),
-  opening('o', '개업', '개업 감사', false, '새로 시작하는 길을 응원해 주셔서 고맙습니다. 보내 주신 마음을 잊지 않고 정성껏 해 나가겠습니다.'),
+  dol('d', '돌잔치', '돌잔치 감사', false, '아이의 첫 생일을 함께 기뻐해 주셔서 고맙습니다. 건강하게 자라도록 곁에서 잘 돌보겠습니다.'),
+  opening('o', '개업', '개업 감사', false, '새로 시작하는 길을 응원해 주셔서 고맙습니다. 보내 주신 마음 잊지 않고 정성껏 일해 나가겠습니다.'),
   birthday('b', '생일', '생일 감사', false, '생일을 기억하고 축하해 주셔서 고맙습니다. 덕분에 따뜻한 하루를 보냈습니다.'),
   condolence(
     'c',
@@ -64,6 +65,9 @@ class ThanksCard {
     if (_length(to) > maxName || _length(from) > maxName) return '이름은 $maxName자까지 쓸 수 있어요.';
     for (final text in [to, from, message]) {
       if (amountLikeReason(text) != null) return '금액이나 전화번호처럼 보이는 내용은 카드에 넣을 수 없어요.';
+      if (linkLike(text)) return '링크나 인터넷 주소는 카드에 넣을 수 없어요.';
+      if (_zalgo.hasMatch(text)) return '글자 위에 겹치는 부호는 세 개까지만 쓸 수 있어요.';
+      if (event.solemn && hasPictograph(text)) return '조문 감사 카드에는 그림 문자를 쓸 수 없어요.';
     }
     return null;
   }
@@ -115,18 +119,69 @@ class ThanksCard {
   }
 
   /// 금액·전화번호·계좌처럼 보이는 글. 장부 내용이 카드로 새지 않게 하는 마지막 방어선이다.
+  /// 날짜(2026-12-10, 12월 25일)·연도와 '일원' 같은 낱말은 통과시킨다.
   static String? amountLikeReason(String text) {
-    final flat = text.replaceAll(RegExp(r'\s+'), ' ');
-    if (RegExp(r'\d[\d,.]*\s*(?:원|만|천|억|won|krw)', caseSensitive: false).hasMatch(flat)) return '금액';
-    if (RegExp(r'[일이삼사오육칠팔구십백천만억]+\s*원').hasMatch(flat)) return '금액';
-    if (RegExp(r'\d(?:[ \-.,]?\d){6,}').hasMatch(flat)) return '번호';
+    final flat = _fold(text).replaceAll(RegExp(r'\s+'), ' ');
+    if (_amountUnit.hasMatch(flat) || _currency.hasMatch(flat) || _koreanAmount.hasMatch(flat)) return '금액';
+    final noDates = flat.replaceAllMapped(_date, (m) => '${m[1]} ');
+    if (_number.hasMatch(noDates)) return '번호';
+    if (_nonAsciiDigit.allMatches(noDates).any((m) => m[0]!.runes.first > 0x7f)) return '번호';
     return null;
+  }
+
+  /// http·www·도메인·@ 꼴. 서버가 내용을 모르므로 사칭 링크 카드를 막는 장치다.
+  static bool linkLike(String text) => _link.hasMatch(_fold(text));
+
+  /// 조문 감사 카드에서 막는 그림 문자.
+  static bool hasPictograph(String text) => _pictograph.hasMatch(text);
+
+  static final _amountUnit = RegExp(r'\d[\d,.]*\s*(?:원|만|천|억|won|krw|usd|eur|jpy|달러|불|엔|위안)', caseSensitive: false);
+  static final _currency = RegExp(r'[₩$€£¥]\s*\d|\d\s*[₩$€£¥]|(?:usd|krw|eur|jpy)\s*\d', caseSensitive: false);
+  static final _koreanAmount = RegExp(r'(?:[일이삼사오육칠팔구]?[십백천만억])+[일이삼사오육칠팔구]?\s*원');
+  static final _date = RegExp(r'(^|\D)(?:19|20)\d{2}[-./ ]\d{1,2}[-./ ]\d{1,2}(?!\d)');
+  static final _number = RegExp(r'\d(?:[ \-.]?\d){7,}');
+  static final _nonAsciiDigit = RegExp(r'\p{Nd}', unicode: true);
+  static final _link = RegExp(r'https?|www\.|://|@|[a-z0-9][a-z0-9-]*\.[a-z]{2,}', caseSensitive: false);
+  static final _pictograph = RegExp('[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]', unicode: true);
+  static final _zalgo = RegExp('[\u0300-\u036f]{4,}');
+
+  /// NFKC 중 이 검사에 필요한 부분: 전각 문자·전각 공백·원문자/위·아래 첨자 숫자·수학용 숫자.
+  static String _fold(String text) {
+    final out = StringBuffer();
+    for (final c in text.runes) {
+      if (c >= 0xFF01 && c <= 0xFF5E) {
+        out.writeCharCode(c - 0xFEE0);
+      } else if (c == 0x3000) {
+        out.write(' ');
+      } else if (c == 0xFFE5) {
+        out.writeCharCode(0xA5);
+      } else if (c == 0xFFE6) {
+        out.writeCharCode(0x20A9);
+      } else if (c >= 0x2460 && c <= 0x2468) {
+        out.writeCharCode(0x31 + c - 0x2460);
+      } else if (c == 0xB9) {
+        out.write('1');
+      } else if (c == 0xB2 || c == 0xB3) {
+        out.writeCharCode(0x30 + c - 0xB0);
+      } else if (c == 0x2070) {
+        out.write('0');
+      } else if (c >= 0x2074 && c <= 0x2079) {
+        out.writeCharCode(0x30 + c - 0x2070);
+      } else if (c >= 0x2080 && c <= 0x2089) {
+        out.writeCharCode(0x30 + c - 0x2080);
+      } else if (c >= 0x1D7CE && c <= 0x1D7FF) {
+        out.writeCharCode(0x30 + (c - 0x1D7CE) % 10);
+      } else {
+        out.writeCharCode(c);
+      }
+    }
+    return out.toString();
   }
 
   static int _length(String value) => value.runes.length;
 
   static final _controls = RegExp('[\u0000-\u001f\u007f-\u009f]');
-  static final _invisible = RegExp('[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]');
+  static final _invisible = RegExp('[\u00ad\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u206f\ufeff\u{e0000}-\u{e007f}]', unicode: true);
 
   static bool _forbidden(String value, {required bool newlines}) {
     final probe = newlines ? value.replaceAll('\n', '') : value;
