@@ -156,8 +156,8 @@ body.solemn main, body.fallback main { place-items: center; padding-block: var(-
 .card .to { margin: 0 0 var(--sp-3); font-weight: 700; font-size: 18px; }
 .card .msg { margin: 0; white-space: pre-line; font-size: 17px; line-height: 1.85; }
 .card .from { margin: var(--sp-5) 0 0; color: var(--muted); font-size: 16px; }
-.card .promo { margin: var(--sp-4) 0 0; font-size: 13px; }
-.card .promo a { color: var(--muted); }
+.card .promo { margin: var(--sp-4) 0 0; font-size: 12px; }
+.card .promo a { color: var(--muted); text-decoration: none; }
 
 /* 마스킹 테이프: 편지지 위 두 모서리 */
 .bright .card::after {
@@ -182,8 +182,6 @@ body.solemn main, body.fallback main { place-items: center; padding-block: var(-
 .solemn .card .kicker { letter-spacing: .2em; font-weight: 600; margin-bottom: var(--sp-5); }
 .solemn .card .msg { line-height: 2; }
 .solemn .card .from { margin-top: var(--sp-6); }
-.solemn .card { animation: settle .6s ease both; }
-@keyframes settle { from { opacity: 0; } to { opacity: 1; } }
 
 .bright .card.rise { animation: rise .75s cubic-bezier(.2, .8, .25, 1) both; }
 @keyframes rise {

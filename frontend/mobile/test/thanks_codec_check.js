@@ -20,9 +20,16 @@ for (const e of vectors.events) {
   expect(own && own.title === e.title && own.solemn === e.solemn, 'event table: ' + e.code);
 }
 expect(Object.keys(codec.events).length === vectors.events.length, 'event count');
-const probe = (text) => codec.decode('#1' + Buffer.from(['w', '0', '', '', text].join('\x1f')).toString('base64url'));
+const probe = (text, code = 'w') => codec.decode('#1' + Buffer.from([code, '0', '', '', text].join('\x1f')).toString('base64url'));
 for (const text of vectors.amountRejected) expect(probe(text) === null, 'amount rejected: ' + text);
 for (const text of vectors.amountAllowed) expect(probe(text) !== null, 'amount allowed: ' + text);
+for (const text of vectors.urlRejected) expect(probe('보세요 ' + text) === null, 'url rejected: ' + text);
+for (const text of vectors.urlAllowed) expect(probe(text) !== null, 'url allowed: ' + text);
+for (const text of vectors.pictographRejected) {
+  expect(probe(text, 'c') === null, 'funeral pictograph rejected: ' + text);
+  if (text !== '✝️ 평안') expect(probe(text, 'w') !== null, 'bright pictograph allowed: ' + text);
+}
+for (const text of vectors.pictographAllowed) expect(probe(text, 'c') !== null, 'funeral plain mark allowed: ' + text);
 
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
 console.log('ok ' + vectors.valid.length + ' valid, ' + vectors.bad.length + ' bad');
