@@ -24,7 +24,8 @@
   var CURRENCY = /[₩$€£¥]\s*\d|\d\s*[₩$€£¥]|(?:usd|krw|eur|jpy)\s*\d/i;
   var KOREAN_AMOUNT = /(?:[일이삼사오육칠팔구]?[십백천만억])+[일이삼사오육칠팔구]?\s*원/;
   var GROUPED_AMOUNT = /(?:^|\D)\d{1,3}(?:,\d{3})+(?!\d)/;
-  var NUMBER_RUN = /\d+(?:[ ,./-]+\d+)*/g;
+  var NUMBER_RUN = /\d+(?:[ \n,./-]+\d+)*/g;
+  var NEXT_SENTENCE_YEAR = /\. *\n[ \n]*(?:19|20)\d{2}$/;
   var DATE = /^(?:19|20)\d{2}([-./ ])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12]\d|3[01])$/;
   var ND = /\p{Nd}/gu;
   var LINK = /https?|www\.|:\/\/|@|[a-z0-9][a-z0-9-]*\.[a-z]{2,}/i;
@@ -44,11 +45,18 @@
 
   /** 금액·전화번호·계좌 꼴. 날짜·연도·'일원' 같은 낱말은 통과. Dart amountLikeReason과 같은 규칙. */
   function amountLike(text) {
-    var flat = fold(text).replace(/\s+/g, ' ');
+    var flat = fold(text).replace(/[^\S\n]+/g, ' ');
     if (AMOUNT_UNIT.test(flat) || CURRENCY.test(flat) || KOREAN_AMOUNT.test(flat) || GROUPED_AMOUNT.test(flat)) return true;
-    // Exempt a date only as an entire run, not as part of a longer number.
-    var runs = flat.match(NUMBER_RUN) || [];
-    if (runs.some(function (run) { return !DATE.test(run) && run.replace(/\D/g, '').length >= 8; })) return true;
+    // A whole run may be a date list, but every comma-delimited part must be a date.
+    for (var match of flat.matchAll(NUMBER_RUN)) {
+      var run = match[0];
+      // Keep scanning across newlines for split numbers. Only a year marked with
+      // 년 after a sentence break can be removed before validating the full date run.
+      var dates = flat.charAt(match.index + run.length) === '년'
+        ? run.replace(NEXT_SENTENCE_YEAR, '') : run;
+      if (run.replace(/\D/g, '').length >= 8 &&
+          !dates.split(',').every(function (part) { return DATE.test(part.replace(/\s+/g, ' ').trim()); })) return true;
+    }
     var digits = flat.match(ND) || [];
     return digits.some(function (d) { return d.codePointAt(0) > 0x7f; });
   }

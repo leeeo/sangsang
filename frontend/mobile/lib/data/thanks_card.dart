@@ -121,17 +121,25 @@ class ThanksCard {
   /// 금액·전화번호·계좌처럼 보이는 글. 장부 내용이 카드로 새지 않게 하는 마지막 방어선이다.
   /// 날짜(2026-12-10, 12월 25일)·연도와 '일원' 같은 낱말은 통과시킨다.
   static String? amountLikeReason(String text) {
-    final flat = _fold(text).replaceAll(RegExp(r'\s+'), ' ');
+    final flat = _fold(text).replaceAll(RegExp(r'[^\S\n]+'), ' ');
     if (_amountUnit.hasMatch(flat) ||
         _currency.hasMatch(flat) ||
         _koreanAmount.hasMatch(flat) ||
         _groupedAmount.hasMatch(flat)) {
       return '금액';
     }
-    // Exempt a date only as an entire run, not as part of a longer number.
+    // A whole run may be a date list, but every comma-delimited part must be a date.
     for (final match in _numberRun.allMatches(flat)) {
       final run = match[0]!;
-      if (!_date.hasMatch(run) && _digit.allMatches(run).length >= 8) return '번호';
+      // Keep scanning across newlines for split numbers. Only a year marked with
+      // 년 after a sentence break can be removed before validating the full date run.
+      final dates = flat.startsWith('년', match.end)
+          ? run.replaceFirst(_nextSentenceYear, '')
+          : run;
+      if (_digit.allMatches(run).length >= 8 &&
+          !dates.split(',').every((part) => _date.hasMatch(part.replaceAll(_whitespace, ' ').trim()))) {
+        return '번호';
+      }
     }
     if (_nonAsciiDigit.allMatches(flat).any((m) => m[0]!.runes.first > 0x7f)) return '번호';
     return null;
@@ -147,7 +155,9 @@ class ThanksCard {
   static final _currency = RegExp(r'[₩$€£¥]\s*\d|\d\s*[₩$€£¥]|(?:usd|krw|eur|jpy)\s*\d', caseSensitive: false);
   static final _koreanAmount = RegExp(r'(?:[일이삼사오육칠팔구]?[십백천만억])+[일이삼사오육칠팔구]?\s*원');
   static final _groupedAmount = RegExp(r'(?:^|\D)\d{1,3}(?:,\d{3})+(?!\d)');
-  static final _numberRun = RegExp(r'\d+(?:[ ,./-]+\d+)*');
+  static final _numberRun = RegExp(r'\d+(?:[ \n,./-]+\d+)*');
+  static final _nextSentenceYear = RegExp(r'\. *\n[ \n]*(?:19|20)\d{2}$');
+  static final _whitespace = RegExp(r'\s+');
   static final _date = RegExp(r'^(?:19|20)\d{2}([-./ ])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12]\d|3[01])$');
   static final _digit = RegExp(r'\d');
   static final _nonAsciiDigit = RegExp(r'\p{Nd}', unicode: true);
@@ -161,6 +171,8 @@ class ThanksCard {
     for (final c in text.runes) {
       if (c >= 0xFF01 && c <= 0xFF5E) {
         out.writeCharCode(c - 0xFEE0);
+      } else if (c == 0xFE50) {
+        out.write(',');
       } else if (c == 0x3000) {
         out.write(' ');
       } else if (c == 0xFFE5) {
