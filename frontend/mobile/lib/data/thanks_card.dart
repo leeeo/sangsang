@@ -122,10 +122,18 @@ class ThanksCard {
   /// 날짜(2026-12-10, 12월 25일)·연도와 '일원' 같은 낱말은 통과시킨다.
   static String? amountLikeReason(String text) {
     final flat = _fold(text).replaceAll(RegExp(r'\s+'), ' ');
-    if (_amountUnit.hasMatch(flat) || _currency.hasMatch(flat) || _koreanAmount.hasMatch(flat)) return '금액';
-    final noDates = flat.replaceAllMapped(_date, (m) => '${m[1]} ');
-    if (_number.hasMatch(noDates)) return '번호';
-    if (_nonAsciiDigit.allMatches(noDates).any((m) => m[0]!.runes.first > 0x7f)) return '번호';
+    if (_amountUnit.hasMatch(flat) ||
+        _currency.hasMatch(flat) ||
+        _koreanAmount.hasMatch(flat) ||
+        _groupedAmount.hasMatch(flat)) {
+      return '금액';
+    }
+    // Exempt a date only as an entire run, not as part of a longer number.
+    for (final match in _numberRun.allMatches(flat)) {
+      final run = match[0]!;
+      if (!_date.hasMatch(run) && _digit.allMatches(run).length >= 8) return '번호';
+    }
+    if (_nonAsciiDigit.allMatches(flat).any((m) => m[0]!.runes.first > 0x7f)) return '번호';
     return null;
   }
 
@@ -138,8 +146,10 @@ class ThanksCard {
   static final _amountUnit = RegExp(r'\d[\d,.]*\s*(?:원|만|천|억|won|krw|usd|eur|jpy|달러|불|엔|위안)', caseSensitive: false);
   static final _currency = RegExp(r'[₩$€£¥]\s*\d|\d\s*[₩$€£¥]|(?:usd|krw|eur|jpy)\s*\d', caseSensitive: false);
   static final _koreanAmount = RegExp(r'(?:[일이삼사오육칠팔구]?[십백천만억])+[일이삼사오육칠팔구]?\s*원');
-  static final _date = RegExp(r'(^|\D)(?:19|20)\d{2}[-./ ]\d{1,2}[-./ ]\d{1,2}(?!\d)');
-  static final _number = RegExp(r'\d(?:[ \-.]?\d){7,}');
+  static final _groupedAmount = RegExp(r'(?:^|\D)\d{1,3}(?:,\d{3})+(?!\d)');
+  static final _numberRun = RegExp(r'\d+(?:[ ,./-]+\d+)*');
+  static final _date = RegExp(r'^(?:19|20)\d{2}([-./ ])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12]\d|3[01])$');
+  static final _digit = RegExp(r'\d');
   static final _nonAsciiDigit = RegExp(r'\p{Nd}', unicode: true);
   static final _link = RegExp(r'https?|www\.|://|@|[a-z0-9][a-z0-9-]*\.[a-z]{2,}', caseSensitive: false);
   static final _pictograph = RegExp('[\u{1F000}-\u{1FAFF}\u{2300}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]', unicode: true);

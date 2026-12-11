@@ -58,14 +58,24 @@ void main() {
   });
 
   test('no-amount rule: amounts, phone numbers and account numbers are refused in every field', () {
-    for (final text in (_vectors()['amountRejected'] as List).cast<String>()) {
-      expect(ThanksCard.amountLikeReason(text), isNotNull, reason: text);
-      expect(ThanksCard(event: ThanksEvent.wedding, message: '고맙습니다. $text').fragment, isNull, reason: text);
-      expect(ThanksCard(event: ThanksEvent.wedding, to: text, message: '고맙습니다.').fragment, isNull, reason: text);
-      expect(ThanksCard(event: ThanksEvent.wedding, from: text, message: '고맙습니다.').fragment, isNull, reason: text);
-    }
-    for (final text in (_vectors()['amountAllowed'] as List).cast<String>()) {
-      expect(ThanksCard.amountLikeReason(text), isNull, reason: text);
+    for (final allowed in [false, true]) {
+      final key = allowed ? 'amountAllowed' : 'amountRejected';
+      for (final text in (_vectors()[key] as List).cast<String>()) {
+        expect(ThanksCard.amountLikeReason(text) == null, allowed, reason: text);
+        final cases = [
+          ThanksCard(event: ThanksEvent.wedding, message: text),
+          if (text.runes.length <= ThanksCard.maxName) ...[
+            ThanksCard(event: ThanksEvent.wedding, to: text, message: '고맙습니다.'),
+            ThanksCard(event: ThanksEvent.wedding, from: text, message: '고맙습니다.'),
+          ],
+        ];
+        for (final card in cases) {
+          final fields = ['w', '0', card.to, card.from, card.message];
+          final raw = base64Url.encode(utf8.encode(fields.join('\x1f'))).replaceAll('=', '');
+          expect(card.fragment != null, allowed, reason: '$key: encode $fields');
+          expect(ThanksCard.decode('1$raw') != null, allowed, reason: '$key: decode $fields');
+        }
+      }
     }
   });
 
