@@ -1,0 +1,223 @@
+{
+  "apps": {
+    "com.sangbusangjo.mobile": {
+      "package": "com.sangbusangjo.mobile",
+      "form_factor": "mobile",
+      "source_dir": "frontend/mobile",
+      "in_production": true,
+      "new_personal_account": true,
+      "creates_accounts": false,
+      "targets_children": false,
+      "closed_test": {
+        "minimum_actual_installs": 12
+      },
+      "previous_release": {
+        "version_code": 7,
+        "version_name": "1.1.6",
+        "permissions": [
+          "android.permission.POST_NOTIFICATIONS",
+          "android.permission.RECEIVE_BOOT_COMPLETED",
+          "android.permission.CAMERA",
+          "android.permission.INTERNET",
+          "android.permission.ACCESS_NETWORK_STATE",
+          "com.google.android.gms.permission.AD_ID",
+          "android.permission.ACCESS_ADSERVICES_AD_ID",
+          "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+          "android.permission.ACCESS_ADSERVICES_TOPICS",
+          "android.permission.WAKE_LOCK",
+          "android.permission.FOREGROUND_SERVICE",
+          "com.sangbusangjo.mobile.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        ]
+      },
+      "privacy_policy_url": "https://leeeo.github.io/sangsang/privacy.html",
+      "required_privacy_terms": [
+        [
+          "상부상조",
+          "Sangbu-Sangjo"
+        ],
+        [
+          "개인정보처리방침",
+          "Privacy Policy"
+        ]
+      ],
+      "permissions": {
+        "android.permission.CAMERA": {
+          "purpose": "사용자가 선택한 웹 백업 QR 스캔; 프레임·QR은 기기에서 처리",
+          "policy_terms": [
+            [
+              "카메라",
+              "camera"
+            ],
+            [
+              "QR"
+            ],
+            [
+              "기기에서",
+              "on-device"
+            ]
+          ]
+        },
+        "android.permission.POST_NOTIFICATIONS": {
+          "purpose": "사용자가 설정한 경조사 로컬 알림",
+          "policy_terms": [
+            [
+              "알림",
+              "notification"
+            ]
+          ]
+        },
+        "com.google.android.gms.permission.AD_ID": {
+          "purpose": "AdMob 광고 제공 또는 측정",
+          "policy_terms": [
+            [
+              "광고 식별자",
+              "advertising ID"
+            ]
+          ]
+        },
+        "android.permission.ACCESS_ADSERVICES_AD_ID": {
+          "purpose": "Ad SDK의 Privacy Sandbox 광고 식별자 접근",
+          "policy_terms": [
+            [
+              "광고 식별자",
+              "advertising ID"
+            ]
+          ]
+        },
+        "android.permission.ACCESS_ADSERVICES_ATTRIBUTION": {
+          "purpose": "Ad SDK의 광고 성과 측정",
+          "policy_terms": [
+            [
+              "측정",
+              "measurement",
+              "attribution"
+            ]
+          ]
+        },
+        "android.permission.ACCESS_ADSERVICES_TOPICS": {
+          "purpose": "Ad SDK의 관심사 기반 광고",
+          "policy_terms": [
+            [
+              "맞춤형 광고",
+              "personalized ads"
+            ]
+          ]
+        }
+      },
+      "data_safety": {
+        "AdMob": {
+          "collection": "기기/광고 식별자, IP 기반 대략적 위치, 광고·앱 상호작용, 진단",
+          "policy_terms": [
+            [
+              "AdMob",
+              "Google Mobile Ads"
+            ],
+            [
+              "광고 식별자",
+              "advertising ID"
+            ],
+            [
+              "진단",
+              "diagnostics"
+            ]
+          ]
+        },
+        "ML Kit": {
+          "collection": "앱/기기 정보, 설치 단위 식별자, 성능·오류, 사용 이벤트; QR 입력·결과는 기기 내 처리",
+          "policy_terms": [
+            [
+              "ML Kit"
+            ],
+            [
+              "진단",
+              "diagnostics"
+            ],
+            [
+              "설치 단위",
+              "installation identifier"
+            ],
+            [
+              "QR"
+            ]
+          ]
+        },
+        "UMP": {
+          "collection": "광고 동의 선택 및 동의 상태 전달",
+          "policy_terms": [
+            [
+              "사용자 메시지 플랫폼",
+              "User Messaging Platform"
+            ],
+            [
+              "동의",
+              "consent"
+            ]
+          ]
+        }
+      },
+      "ads": {
+        "contains_ads": true,
+        "developer_website": "https://leeeo.app",
+        "publisher_line": "google.com, pub-9901401078434900, DIRECT, f08c47fec0942fa0"
+      },
+      "listing": {
+        "metadata_files": [
+          "store_assets/play-listing-ko.md"
+        ],
+        "screenshots": {
+          "ko-KR": [
+            {
+              "path": "store_assets/screenshot-1-home.png",
+              "size": [
+                1080,
+                1920
+              ],
+              "name_review_sha256": "09c790cd4ee721bfe0542d19e403b912a0d74d9b3504d5a74fa343b405449d6e"
+            },
+            {
+              "path": "store_assets/screenshot-2-form.png",
+              "size": [
+                1080,
+                1920
+              ],
+              "name_review_sha256": "2642cc2338c3a7e1800a76cf7f82303e4e1f4b01e514b1f89c760ca3c5dd0156"
+            },
+            {
+              "path": "store_assets/screenshot-3-relationships.png",
+              "size": [
+                1080,
+                1920
+              ],
+              "name_review_sha256": "92f3935f0d4b381262bb210493be82b50310ef73e44c7a5cbe2116203daa4086"
+            },
+            {
+              "path": "store_assets/screenshot-4-analytics.png",
+              "size": [
+                1080,
+                1920
+              ],
+              "name_review_sha256": "a084d0ceceb17d80900e42c7bfc4faad85e785440138176da91b174032ca0557"
+            }
+          ]
+        }
+      },
+      "features_released": {
+        "wedding_reception_local_ledger": [
+          "축의대 모드에서 축의금과 식권, 인계 내역을 기기에 기록하고 CSV로 저장할 수 있습니다. 확인을 마친 축의금 기록은 일반 장부로 옮길 수 있습니다."
+        ],
+        "backup_transfer_qr_preview_app_links": [
+          "웹과 Android 앱에서 JSON 백업 파일을 서로 옮길 수 있습니다. 웹에 표시한 백업 QR을 앱에서 스캔하고, 복원 전에 추가하거나 덮어쓸 기록 수를 확인할 수 있습니다. 지원되는 상부상조 웹 링크는 앱에서 열 수 있습니다."
+        ],
+        "app_icon_lime": [
+          "라임색 상부상조 앱 아이콘을 적용했습니다."
+        ],
+        "people_tab_totals": [
+          "사람 탭에서 이름별로 주고받은 금액과 기록을 확인할 수 있습니다."
+        ],
+        "share_link_and_reception_totals": [
+          "설정에서 앱 링크를, 축의대 정산 후에는 전체 건수와 합계만 Android 공유 창으로 보낼 수 있습니다."
+        ]
+      }
+    }
+  }
+}
