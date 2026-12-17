@@ -42,6 +42,8 @@ dependencies:
   fl_chart: ^0.68.0
   # 로컬 우선 모드 (APP_MODE=local, 기본): 기기 내 SQLite 저장
   sqflite: ^2.4.0
+  # 웹: 공유 워커가 사라지면 다시 연결하는 팩토리 (lib/data/web_db_factory_web.dart)
+  sqflite_common: ^2.5.8
   path: ^1.9.0
   # 설정 화면 버전 표시. 10.1+는 win32 6을 요구해 share_plus 10과 충돌하므로 9.x.
   package_info_plus: ^9.0.1

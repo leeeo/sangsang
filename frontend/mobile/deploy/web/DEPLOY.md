@@ -16,6 +16,8 @@ flutter build web --release \
   --dart-define=KAKAO_LINK_SHARE_ENABLED=true \
   "--dart-define-from-file=$USERPROFILE/.secrets/sangsang-share.json"
 grep -q 'invite.leeeo.app' build/web/main.dart.js || echo 'STOP: INVITATION_ORIGIN missing'
+# 공유 워커가 사라져도 저장·백업이 끝나는지 실제 Chrome으로 확인 (실패하면 배포하지 않는다)
+python ../../scripts/check_web_db_worker_loss.py build/web
 release=$(git rev-parse --short HEAD)
 bundle=$(sha256sum build/web/main.dart.js | cut -d ' ' -f 1)
 tar -C build/web -cf "sangsang-$release.tar" .
