@@ -8,20 +8,21 @@
 ## 배포·업데이트 (이 PC에서)
 
 ```sh
-cd frontend/mobile
 # 운영 빌드는 아래 값을 모두 넣는다. INVITATION_ORIGIN이 빠지면 청첩장 발행·삭제가 꺼진다
 # (11-30 이후 일반 재배포에서 빠져 12-17에 확인). 카카오 키 파일은 아래 '카카오톡 링크 공유' 참조.
+# 공유 워커가 사라져도 저장·백업이 끝나는지 실제 Chrome으로 확인한다("통과" 세 줄, pip install websockets).
+# 전체가 && 로 이어져 있어 어느 단계든 실패하면 업로드하지 않는다. 줄을 나눠 실행하지 않는다.
+cd frontend/mobile &&
 flutter build web --release \
   --dart-define=INVITATION_ORIGIN=https://invite.leeeo.app \
   --dart-define=KAKAO_LINK_SHARE_ENABLED=true \
-  "--dart-define-from-file=$USERPROFILE/.secrets/sangsang-share.json"
-grep -q 'invite.leeeo.app' build/web/main.dart.js || echo 'STOP: INVITATION_ORIGIN missing'
-# 공유 워커가 사라져도 저장·백업이 끝나는지 실제 Chrome으로 확인 (실패하면 배포하지 않는다)
-python ../../scripts/check_web_db_worker_loss.py build/web
-release=$(git rev-parse --short HEAD)
-bundle=$(sha256sum build/web/main.dart.js | cut -d ' ' -f 1)
-tar -C build/web -cf "sangsang-$release.tar" .
-scp "sangsang-$release.tar" deploy/web/activate.sh "leeeo-vm:apps/sangsang-web/"
+  "--dart-define-from-file=$USERPROFILE/.secrets/sangsang-share.json" &&
+grep -q 'invite.leeeo.app' build/web/main.dart.js &&
+python ../../scripts/check_web_db_worker_loss.py build/web &&
+release=$(git rev-parse --short HEAD) &&
+bundle=$(sha256sum build/web/main.dart.js | cut -d ' ' -f 1) &&
+tar -C build/web -cf "sangsang-$release.tar" . &&
+scp "sangsang-$release.tar" deploy/web/activate.sh "leeeo-vm:apps/sangsang-web/" &&
 ssh leeeo-vm "cd ~/apps/sangsang-web && bash activate.sh sangsang-$release.tar $bundle"
 ```
 

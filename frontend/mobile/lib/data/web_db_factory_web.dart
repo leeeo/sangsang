@@ -52,20 +52,36 @@ class _SharedWorkerLink implements DbWorkerLink {
   }
 }
 
-/// sqflite_sw.js에 새 연결로 한 번 묻는다. 워커가 없으면 브라우저가 새로 띄운다.
+/// sqflite_sw.js에 새 연결로 묻는다. 워커가 없으면 브라우저가 새로 띄운다.
+/// 답을 기다리는 사이에 워커가 끝나면 그 질문은 오류 없이 버려지므로, 늦으면 다시 묻는다.
+/// 바쁜 워커는 쌓인 질문에 차례로 답하고 먼저 온 답만 쓴다.
 /// 주소와 이름은 sqflite_common_ffi_web이 쓰는 값과 같아야 같은 워커에 닿는다.
 Future<Object?> _ask(Object message) {
   final reply = Completer<Object?>();
-  final worker = web.SharedWorker(
-      'sqflite_sw.js'.toJS, 'sqflite_common_ffi_web'.toJS);
-  final channel = web.MessageChannel();
-  worker.onerror = (web.Event _) {
-    if (!reply.isCompleted) reply.completeError(const DbWorkerLost());
-  }.toJS;
-  channel.port1.onmessage = (web.MessageEvent event) {
-    worker.port.close();
-    if (!reply.isCompleted) reply.complete(event.data.dartify());
-  }.toJS;
-  worker.port.postMessage(message.jsify(), [channel.port2].toJS);
-  return reply.future;
+  final sent = <web.SharedWorker>[];
+  Timer? again;
+  var wait = const Duration(seconds: 1);
+  void send() {
+    final worker = web.SharedWorker(
+        'sqflite_sw.js'.toJS, 'sqflite_common_ffi_web'.toJS);
+    sent.add(worker);
+    final channel = web.MessageChannel();
+    worker.onerror = (web.Event _) {
+      if (!reply.isCompleted) reply.completeError(const DbWorkerLost());
+    }.toJS;
+    channel.port1.onmessage = (web.MessageEvent event) {
+      if (!reply.isCompleted) reply.complete(event.data.dartify());
+    }.toJS;
+    worker.port.postMessage(message.jsify(), [channel.port2].toJS);
+    again = Timer(wait, send);
+    if (wait < const Duration(seconds: 5)) wait += const Duration(seconds: 1);
+  }
+
+  send();
+  return reply.future.whenComplete(() {
+    again?.cancel();
+    for (final worker in sent) {
+      worker.port.close();
+    }
+  });
 }

@@ -40,6 +40,12 @@ window.__wait = (test, ms = 30000) => new Promise((resolve, reject) => {
   watch.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
   done();
 });
+// 생존 확인(varGet)을 보낼 때 알린다. 바쁜 워커에 질문이 쌓인 것을 이것으로 안다.
+const post = MessagePort.prototype.postMessage;
+MessagePort.prototype.postMessage = function (message, ...rest) {
+  if (Array.isArray(message) && message[0] === 'varGet') window.__asked?.();
+  return post.call(this, message, ...rest);
+};
 """
 
 
@@ -148,6 +154,27 @@ async def scenario(browser, url, downloads):
         raise RuntimeError(f"백업에 저장한 프로필이 없습니다: {backup['profile']}")
     print("통과: 워커가 다시 사라진 뒤 백업 파일 만들기")
 
+    # 워커가 바쁜 동안(생존 확인이 워커에 쌓여 있는 동안) 끝나는 경우
+    await run("location.hash = '#/home'")
+    await run("__wait(() => __find('축의대 모드'))")
+    await run("location.hash = '#/backup'")
+    await run("__wait(() => __find('기록 백업 파일 만들기'))")
+    workers = [t for t in (await browser.send("Target.getTargets"))["targetInfos"] if t["type"] == "shared_worker"]
+    worker = (await browser.send("Target.attachToTarget", targetId=workers[0]["targetId"], flatten=True))["sessionId"]
+    # 일반 작업으로 10초 바쁘게 만들고 DevTools 연결은 뗀다(붙어 있으면 종료가 루프 뒤로 밀린다).
+    await browser.send("Runtime.evaluate", worker,
+                       expression="setTimeout(() => { for (const end = Date.now() + 10000; Date.now() < end;) {} }); 1")
+    await browser.send("Target.detachFromTarget", sessionId=worker)
+    while not browser.events.empty():
+        browser.events.get_nowait()
+    await run("window.__liveness = new Promise(resolve => { window.__asked = resolve; }); 0")
+    await run("__find('기록 백업 파일 만들기').click()")
+    await run("__liveness")
+    await browser.kill_shared_worker()
+    await browser.event("Browser.downloadWillBegin")
+    await browser.event("Browser.downloadProgress", lambda p: p["state"] == "completed")
+    print("통과: 바쁜 워커가 사라진 뒤 백업 파일 만들기")
+
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -198,7 +225,7 @@ async def main():
             try:
                 await scenario(browser, f"http://localhost:{server.server_port}/", downloads)
             except (RuntimeError, TimeoutError) as error:
-                print(f"실패: {error or '시간 초과'}")
+                print(f"실패: {str(error) or '시간 초과'}")
                 return 1
             finally:
                 await browser.send("Browser.close")
