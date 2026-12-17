@@ -180,6 +180,10 @@ class EventReminderStore {
     ]),
   );
 
+  /// Nothing has been saved in this model yet.
+  bool get untouched =>
+      !_prefs.containsKey(_eventsKey) && !_prefs.containsKey(_enabledKey);
+
   ReminderSettings get settings {
     final hour = _prefs.getInt(_hourKey);
     final minute = _prefs.getInt(_minuteKey);
@@ -224,6 +228,24 @@ class EventReminderStore {
   }
 
   Future<void> clearShown() => _prefs.remove(_shownKey);
+}
+
+/// Version 1.1.6 kept only the armed instant, outside this store. Carries it
+/// over once so that it stays visible and [syncReminders] does not cancel it.
+Future<void> adoptLegacyReminder(
+  EventReminderStore store,
+  ReminderPlatform platform, {
+  DateTime? now,
+}) async {
+  if (!store.untouched) return;
+  final time = await platform.pending();
+  if (time == null || !time.isAfter(now ?? DateTime.now())) return;
+  await store.saveEvents([
+    EventReminder(id: 'legacy-116', title: '예약해 둔 알림', date: time, leadDays: 0),
+  ]);
+  await store.saveSettings(
+    ReminderSettings(enabled: true, hour: time.hour, minute: time.minute),
+  );
 }
 
 /// Arms (or clears) the platform reminders to match the saved events.

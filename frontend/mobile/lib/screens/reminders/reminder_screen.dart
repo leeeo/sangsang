@@ -40,6 +40,9 @@ class _ReminderScreenState extends State<ReminderScreen> {
     setState(() => _loadFailed = false);
     try {
       final store = widget.store ?? await EventReminderStore.open();
+      // Also here: if the attempt at app start failed, saving on this screen
+      // must not cancel the old reminder.
+      await adoptLegacyReminder(store, _platform, now: _now);
       var blocked = false;
       if (store.settings.enabled) {
         // The user may have turned notifications off in system settings.

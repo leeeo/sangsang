@@ -18,6 +18,8 @@ import 'core/browser_storage.dart';
 import 'core/app_info.dart';
 import 'core/app_theme.dart';
 import 'data/backup_format.dart';
+import 'data/event_reminders.dart';
+import 'data/reminder_platform.dart';
 import 'widgets/app_shell.dart';
 import 'widgets/delayed_spinner.dart';
 import 'monetization/ads.dart';
@@ -193,8 +195,22 @@ class _AppEntryPointState extends State<_AppEntryPoint> {
       if (kIsWeb && AppConfig.isLocal) unawaited(checkBrowserPersistence());
       // 광고 초기화 (UMP 동의 → iOS ATT → SDK). 실패해도 앱 흐름을 막지 않는다.
       appAds.init();
+      // Not awaited: the ledger must open even if this is slow or fails.
+      unawaited(_adoptOldReminder());
       _openRecords();
     });
+  }
+
+  Future<void> _adoptOldReminder() async {
+    try {
+      await adoptLegacyReminder(
+        await EventReminderStore.open(),
+        ReminderPlatform.current(),
+      );
+    } catch (e) {
+      // Must not block the ledger; the reminder screen tries again.
+      debugPrint('Old reminder not carried over: $e');
+    }
   }
 
   Future<void> _openRecords() async {

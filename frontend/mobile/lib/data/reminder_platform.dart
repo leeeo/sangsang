@@ -22,6 +22,10 @@ abstract class ReminderPlatform {
   Future<void> cancelAll();
   Future<void> announce(String message);
 
+  /// The next instant the system already has armed, if it keeps its own
+  /// record of one (Android).
+  Future<DateTime?> pending() async => null;
+
   static ReminderPlatform current() {
     if (kIsWeb) return const WebReminderPlatform();
     if (defaultTargetPlatform == TargetPlatform.android) {
@@ -41,6 +45,12 @@ class AndroidReminderPlatform extends ReminderPlatform {
 
   @override
   bool get scheduledDelivery => true;
+
+  @override
+  Future<DateTime?> pending() async {
+    final ms = await _channel.invokeMethod<int>('pending');
+    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+  }
 
   @override
   Future<bool> allowed() async =>

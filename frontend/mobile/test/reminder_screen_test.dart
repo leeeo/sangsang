@@ -47,6 +47,31 @@ EventReminder _event(String id, String title, DateTime date, {int lead = 1}) =>
     EventReminder(id: id, title: title, date: date, leadDays: lead);
 
 void main() {
+  testWidgets('1.1.6에서 예약해 둔 알림은 올린 뒤에도 보이고, 일정을 더해도 남는다', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store =
+        await tester.runAsync(EventReminderStore.open) as EventReminderStore;
+    final armed = DateTime(2026, 12, 24, 14, 30);
+    final platform = FakeReminderPlatform(legacy: armed);
+    await _open(tester, store, platform);
+
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isTrue,
+    );
+    expect(find.text('예약해 둔 알림'), findsOneWidget);
+
+    await tester.runAsync(
+      () => syncReminders(store, platform, now: _now),
+    );
+    expect(platform.scheduled, [armed]);
+    expect(platform.cancels, 0);
+
+    // A second start must not add it again.
+    await _open(tester, store, platform);
+    expect(store.events, hasLength(1));
+  });
+
   testWidgets('처음에는 꺼져 있고, 켜기 전에도 일정은 볼 수 있다', (tester) async {
     final store = await _store(
       tester,

@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
+    <!-- The privacy policy promises no cloud backup. -->
     <cloud-backup>
+        <exclude domain="database" path="." />
         <exclude domain="sharedpref" path="FlutterSharedPreferences.xml" />
     </cloud-backup>
+    <!-- A transfer the user starts between their own phones keeps the ledger. -->
     <device-transfer>
         <exclude domain="sharedpref" path="FlutterSharedPreferences.xml" />
     </device-transfer>

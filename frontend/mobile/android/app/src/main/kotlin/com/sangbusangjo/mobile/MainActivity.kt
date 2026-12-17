@@ -97,6 +97,7 @@ class MainActivity : FlutterActivity() {
                 try {
                     when (call.method) {
                         "allowed" -> result.success(EventReminderReceiver.allowed(this))
+                        "pending" -> result.success(EventReminderReceiver.pendingAll(this).firstOrNull())
                         "requestPermission" -> {
                             if (Build.VERSION.SDK_INT >= 33 &&
                                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=

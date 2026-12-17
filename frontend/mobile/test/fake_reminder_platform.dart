@@ -6,6 +6,7 @@ class FakeReminderPlatform extends ReminderPlatform {
     this.scheduledDelivery = true,
     this.granted = true,
     this.grantOnRequest = true,
+    this.legacy,
   });
 
   @override
@@ -14,10 +15,16 @@ class FakeReminderPlatform extends ReminderPlatform {
   bool scheduledDelivery;
   bool granted;
   bool grantOnRequest;
+
+  /// The single reminder an earlier app version left armed in the system.
+  DateTime? legacy;
   int requests = 0;
   int cancels = 0;
   List<DateTime>? scheduled;
   final announcements = <String>[];
+
+  @override
+  Future<DateTime?> pending() async => legacy;
 
   @override
   Future<bool> allowed() async => granted;
