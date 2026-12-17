@@ -13,6 +13,7 @@ import '../../core/import_file.dart';
 import '../../data/backup_format.dart';
 import '../../data/backup_qr.dart';
 import '../../data/local_store.dart';
+import '../../data/reception_backup.dart';
 import '../../data/web_backup_reminder.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/android_app_card.dart';
@@ -84,10 +85,15 @@ class _BackupScreenState extends State<BackupScreen> {
     ));
   }
 
+  /// The backup file: the ledger plus this device's reception records.
+  Future<Uint8List> _backupBytes() async => BackupFormat.encode(
+    await ReceptionBackup.addTo(await _store.exportBackup()),
+  );
+
   Future<void> _exportJson() async {
     setState(() => _busy = true);
     try {
-      final bytes = BackupFormat.encode(await _store.exportBackup());
+      final bytes = await _backupBytes();
       final fileName = 'sangsang-backup-${_todayStamp()}.json';
       if (kIsWeb) {
         downloadBytesFile(fileName, bytes, 'application/json');
@@ -145,8 +151,7 @@ class _BackupScreenState extends State<BackupScreen> {
   Future<void> _showQr() async {
     setState(() => _busy = true);
     try {
-      final data = await _store.exportBackup();
-      final parts = BackupQr.encode(BackupFormat.encode(data));
+      final parts = BackupQr.encode(await _backupBytes());
       if (!mounted) return;
       await Navigator.push<void>(context, MaterialPageRoute(
         builder: (_) => BackupQrDisplay(parts: parts),
@@ -191,14 +196,33 @@ class _BackupScreenState extends State<BackupScreen> {
   Future<void> _restoreBackup(Uint8List bytes) async {
     final data = BackupFormat.decode(bytes);
     final preview = await _store.previewBackup(data);
+    final reception = await ReceptionBackup.plan(data);
     if (!mounted) return;
+    final ReceptionBackup(:entries, :guests, :skippedEntries, :skippedGuests) =
+        reception;
+    final receptionNotes = [
+      if (data.containsKey('reception') && skippedEntries == 0)
+        '축의대 접수 ${entries.added}건을 추가하고, ${entries.overwritten}건을 덮어써요. '
+            '${reception.usesBackupPin ? '축의대 PIN은 백업할 때의 번호예요.' : '축의대 PIN은 이 기기의 번호 그대로예요.'}',
+      if (data.containsKey('wedding_guests') && skippedGuests == 0)
+        '하객 ${guests.added}명을 추가하고, ${guests.overwritten}명을 덮어써요.',
+      if (skippedEntries > 0)
+        '이 기기에 다른 축의대 기록이 있어 백업의 접수 $skippedEntries건은 넣지 않아요. '
+            '넣으려면 지금 기록의 CSV를 저장하고 축의대 기록을 지운 뒤 다시 복원해 주세요.',
+      if (skippedGuests > 0)
+        '이 기기의 하객 명단이 다른 예식이거나 합치면 500명을 넘어 '
+            '백업의 하객 $skippedGuests명은 넣지 않아요.',
+    ];
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('백업 복원'),
-        content: Text(
-            '새 기록 ${preview.added}건을 추가하고, 같은 기록 ${preview.overwritten}건을 덮어써요.\n'
-            '백업에 있는 프로필도 바뀔 수 있어요. 계속할까요?'),
+        scrollable: true,
+        content: Text([
+          '새 기록 ${preview.added}건을 추가하고, 같은 기록 ${preview.overwritten}건을 덮어써요.',
+          ...receptionNotes,
+          '백업에 있는 프로필도 바뀔 수 있어요. 계속할까요?',
+        ].join('\n')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('취소')),
           FilledButton(
@@ -218,9 +242,14 @@ class _BackupScreenState extends State<BackupScreen> {
     final auth = context.read<AuthProvider>();
     final navigator = Navigator.of(context);
     final count = await _store.importBackup(data);
+    await reception.apply();
     await auth.fetchMe();
     if (!mounted) return;
-    _snack('기록 $count건을 복원했어요.');
+    final entryCount = entries.added + entries.overwritten;
+    final guestCount = guests.added + guests.overwritten;
+    _snack(entryCount + guestCount == 0
+        ? '기록 $count건을 복원했어요.'
+        : '기록 $count건, 축의대 접수 $entryCount건, 하객 $guestCount명을 복원했어요.');
     navigator.pushNamedAndRemoveUntil('/home', (_) => false);
   }
 
@@ -258,7 +287,8 @@ class _BackupScreenState extends State<BackupScreen> {
                       '2. 그 파일을 새 기기로 옮겨요.\n'
                       '3. 새 기기의 기록 보관에서 백업 파일로 복원해요.\n\n'
                       '웹과 Android 앱에서 같은 파일을 써요. '
-                      '웹 화면의 백업 QR을 Android 앱으로 찍어 옮길 수도 있어요.',
+                      '웹 화면의 백업 QR을 Android 앱으로 찍어 옮길 수도 있어요. '
+                      '축의대·하객 기록이 담긴 백업은 최신 버전 앱에서 복원해 주세요.',
                     ),
                   ),
                 ],

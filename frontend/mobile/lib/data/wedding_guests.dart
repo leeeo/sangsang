@@ -61,6 +61,7 @@ class WeddingGuests {
     : eventId = eventId ?? newInvitationToken(16),
       rows = rows ?? [];
   static const key = 'wedding-guests-v1';
+  static const maxRows = 500;
   final String eventId;
   final List<WeddingGuest> rows;
 
@@ -69,22 +70,25 @@ class WeddingGuests {
     await prefs.reload();
     final raw = prefs.getString(key);
     if (raw == null) return WeddingGuests();
-    final data = jsonDecode(raw) as Map<String, dynamic>;
-    return WeddingGuests(
-      eventId: data['eventId'] as String,
-      rows: (data['rows'] as List)
-          .map((e) => WeddingGuest.fromJson(e as Map<String, dynamic>))
-          .toList(),
-    );
+    return WeddingGuests.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   }
+
+  factory WeddingGuests.fromJson(Map<String, dynamic> data) => WeddingGuests(
+    eventId: data['eventId'] as String,
+    rows: (data['rows'] as List)
+        .map((e) => WeddingGuest.fromJson(e as Map<String, dynamic>))
+        .toList(),
+  );
+
+  Map<String, Object> toJson() => {
+    'eventId': eventId,
+    'rows': rows.map((e) => e.toJson()).toList(),
+  };
 
   Future<void> save() async {
     if (!await (await SharedPreferences.getInstance()).setString(
       key,
-      jsonEncode({
-        'eventId': eventId,
-        'rows': rows.map((e) => e.toJson()).toList(),
-      }),
+      jsonEncode(toJson()),
     )) {
       throw const FormatException('이 브라우저에 명단을 저장하지 못했어요.');
     }
@@ -106,7 +110,7 @@ class WeddingGuests {
     if (label.isEmpty || label.length > 80) {
       throw const FormatException('하객 이름을 확인해 주세요.');
     }
-    if (previous == null && rows.length >= 500) {
+    if (previous == null && rows.length >= maxRows) {
       throw const FormatException('하객은 최대 500명까지 저장할 수 있어요.');
     }
     final row = WeddingGuest(

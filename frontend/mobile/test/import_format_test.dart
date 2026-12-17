@@ -232,7 +232,7 @@ void main() {
       throwsFormatException,
     );
     expect(
-      () => BackupFormat.validate(blankBackup()..['schema'] = 2),
+      () => BackupFormat.validate(blankBackup()..['schema'] = 3),
       throwsFormatException,
     );
     expect(
