@@ -42,7 +42,7 @@
     <div class="container legal-page">
       <div class="legal-header">
         <h1>개인정보처리방침 · Privacy Policy</h1>
-        <p class="legal-header__meta">최종 수정일 / Last updated: 2026-11-30</p>
+        <p class="legal-header__meta">시행일·최종 수정일 / Effective and last updated: 2026-12-17</p>
       </div>
 
       <nav class="toc" aria-label="목차">
@@ -50,6 +50,10 @@
         <ol>
           <li><a href="#kr-1">수집하는 정보 및 수집 주체</a></li>
           <li><a href="#kr-2">기기 로컬 저장 데이터</a></li>
+          <li><a href="#kr-thanks">감사 카드</a></li>
+          <li><a href="#kr-reminders">경조사 알림</a></li>
+          <li><a href="#kr-import">엑셀·CSV 가져오기</a></li>
+          <li><a href="#kr-backup">백업과 휴대폰 교체</a></li>
           <li><a href="#kr-3">계정 및 서버 수집 여부</a></li>
           <li><a href="#kr-invitation">웹 모바일 청첩장</a></li>
           <li><a href="#kr-4">광고 서비스 (Google AdMob)</a></li>
@@ -77,12 +81,34 @@
           <ul>
             <li><strong>프로필</strong>: 표시용 이름 (회원가입이 아닌, 인사말 표시 용도)</li>
             <li><strong>기록 데이터</strong>: 경조사비 거래 내역(금액, 유형, 일자, 상대방 이름, 메모, 경조사 유형), 상대방별 집계, 사용자 정의 카테고리</li>
+            <li><strong>경조사 알림 일정</strong>: 일정 이름, 날짜, 알림 시각</li>
           </ul>
           <p>이용자가 백업을 내보내면 장부가 JSON 파일에 포함됩니다. 이용자가 선택한 저장 위치나 공유 대상이 이 사본을 받을 수 있습니다. 웹의 백업 QR에도 복원 가능한 장부가 들어 있으므로 공개하거나 신뢰하지 않는 사람과 공유하지 마세요.</p>
           <p>Android 앱은 이용자가 백업 QR 스캔을 선택한 경우 카메라 권한을 요청하고 Google ML Kit로 QR을 읽습니다. 카메라 영상과 읽어 낸 QR 내용은 기기에서 처리되며 Google 서버로 전송되지 않습니다. ML Kit는 진단과 사용 분석을 위해 앱 버전·패키지명, 기기 유형·운영체제 정보, 앱 설치 단위 식별자, 응답 시간·오류·기능 사용 이벤트 등의 정보를 Google에 보냅니다. 자세한 내용은 <a href="https://developers.google.com/ml-kit/terms">Google ML Kit 개인정보 보호 안내</a>를 확인하세요.</p>
           <p>ML Kit 진단 전송은 HTTPS로 암호화되며 광고에 사용되지 않습니다. 진단 정보에는 스캔 설정(이미지 형식·해상도 등)과 입출력 크기도 포함될 수 있지만 카메라 영상이나 QR 내용은 포함되지 않습니다. <a href="https://developers.google.com/ml-kit/android-data-disclosure">Google의 Android ML Kit 데이터 공개 안내</a>를 확인하세요.</p>
-          <p>Android 알림 권한은 이용자가 설정한 경조사 일정의 로컬 알림을 표시하는 용도로 사용합니다.</p>
-          <div class="callout">⚠️ 앱은 클라우드 백업을 제공하지 않습니다. 앱을 삭제하면 앱 안의 장부가 삭제됩니다. 별도로 내보낸 백업이 있다면 복원에 사용할 수 있습니다.</div>
+
+          <h2 id="kr-thanks">감사 카드 (링크로 보내기)</h2>
+          <p>감사 카드의 내용은 공유 링크의 <code>#</code> 뒤에 담깁니다. 담기는 것은 행사 종류, 편지지 색, 받는 분과 보내는 분 이름(비워 둘 수 있음), 인사말입니다. 장부의 금액·메모·연락처는 넣지 않습니다.</p>
+          <p><code>#</code> 뒤의 내용은 카드를 열 때 서버로 전송되지 않으며, 운영자 서버에 저장하지 않습니다. 내용은 암호화되어 있지 않으므로 <strong>링크를 가진 사람은 누구나 볼 수 있고</strong> 다른 사람에게 전달할 수 있습니다.</p>
+          <p>링크에는 만료 기한이 없어 운영자가 카드 페이지를 제공하는 동안 열립니다. 보낸 링크는 회수하거나 지울 수 없습니다. 공유하면 이용자가 고른 앱(메신저 등)에 링크와 짧은 안내 문구가 전달되며, 받는 분 이름을 적었다면 문구에 그 이름이 들어갑니다.</p>
+
+          <h2 id="kr-reminders">경조사 알림</h2>
+          <p>일정 이름, 날짜, 며칠 전에 알릴지, 알림 시각은 <strong>기기(웹은 그 브라우저)에만 저장</strong>하며 운영자 서버로 보내지 않습니다. 백업 파일, Android 자동 백업, 휴대폰 간 직접 이전에 담지 않으므로 새 휴대폰에서는 다시 등록해야 합니다.</p>
+          <p>알림 권한은 이 알림을 표시하는 데에만 사용하며, 알림 문구에는 일정 이름과 금액을 넣지 않습니다. Android 앱은 휴대폰을 다시 켠 뒤에도 알림을 유지하기 위해 부팅 완료를 확인합니다. 웹은 앱을 열었을 때에만 알림을 표시합니다.</p>
+
+          <h2 id="kr-import">엑셀·CSV 가져오기</h2>
+          <p>이용자가 고른 엑셀(.xlsx)·CSV 파일은 기기(웹은 그 브라우저) 안에서만 읽으며 운영자 서버로 올리지 않습니다. 확인하고 가져온 기록은 2조의 기록 데이터로 저장됩니다.</p>
+
+          <h2 id="kr-backup">백업과 휴대폰 교체</h2>
+          <div class="callout">⚠️ 앱을 지우거나 휴대폰을 바꾸기 전에 홈의 <strong>기록 백업</strong>에서 백업 파일을 만들어 두세요. 앱을 삭제하면 앱 안의 장부가 삭제됩니다.</div>
+          <ul>
+            <li>운영자는 장부의 클라우드 백업을 제공하지 않습니다.</li>
+            <li><strong>Android 1.1.7부터</strong> 장부를 Google 자동 백업(Google 계정)에 담지 않습니다.</li>
+            <li>1.1.6 이하에서 만들어진 자동 백업을 1.1.7에 복원해도 <strong>장부는 돌아오지 않습니다.</strong></li>
+            <li>1.1.6 이하에서는 휴대폰의 백업 설정에 따라 장부가 Google 계정에 자동 백업되었을 수 있고, 그 백업은 1.1.7로 올려도 지워지지 않고 남아 있을 수 있습니다.</li>
+            <li>휴대폰 간 직접 이전: Android 12 이상에서는 장부가 함께 옮겨질 수 있고, Android 11 이하에서는 옮겨지지 않습니다. 이전 기능에만 의지하지 말고 백업 파일을 만들어 두세요.</li>
+          </ul>
+          <p><strong>이전 Android 자동 백업을 지우려면</strong> 휴대폰 설정 → Google → 백업에서 Android Google 백업을 끄거나, <a href="https://myaccount.google.com/dashboard/android">Google 계정 대시보드</a>에서 삭제할 수 있습니다. 메뉴 이름은 기기마다 다를 수 있습니다. 백업을 끄면 상부상조만이 아니라 <strong>그 휴대폰의 백업 데이터 전체</strong>가 삭제됩니다(Google 포토에 백업한 항목 제외). 지우기 전에 <a href="https://support.google.com/googleone/answer/9149304?hl=ko&amp;co=GENIE.Platform%3DAndroid">Google의 백업 안내</a>를 확인하세요.</p>
 
           <h2 id="kr-3">3. 계정 및 서버 수집 여부</h2>
           <p>기록장에는 회원가입이나 로그인이 없으며, 운영자 서버에 장부를 보내지 않습니다. 웹 모바일 청첩장을 발행하기로 선택하면 아래에 설명한 게시 정보만 운영자 서버에 저장됩니다.</p>
@@ -110,13 +136,17 @@
           <p>본 앱은 <strong>만 14세 미만 아동을 대상으로 하지 않습니다.</strong> 운영자는 만 14세 미만 아동으로부터 고의로 개인정보를 수집하지 않으며, 이러한 사실을 인지하는 즉시 필요한 조치를 취합니다.</p>
 
           <h2 id="kr-8">8. 데이터 삭제 및 이용자 권리</h2>
-          <p>이용자는 앱에서 기록을 수정하거나 삭제할 수 있습니다. 앱을 삭제하면 앱 내부에 저장된 기록이 삭제되지만, 별도로 내보낸 백업 파일은 남습니다. 맞춤 광고를 끄거나 광고 ID를 재설정·삭제하려면 Android의 설정 → Google → 모든 서비스 → 광고를 확인하세요. 맞춤 광고를 꺼도 일반 광고는 표시될 수 있으며, 이 설정은 Google이 이미 처리한 데이터를 앱에서 삭제해 달라는 요청과는 다릅니다.</p>
+          <p>이용자는 앱에서 장부 기록을 삭제할 수 있습니다. 기록을 고치는 기능은 없으므로, 잘못 적은 기록은 삭제한 뒤 다시 남겨 주세요. 앱을 삭제하면 앱 내부에 저장된 기록이 삭제되지만, 별도로 내보낸 백업 파일은 남습니다. 맞춤 광고를 끄거나 광고 ID를 재설정·삭제하려면 Android의 설정 → Google → 모든 서비스 → 광고를 확인하세요. 맞춤 광고를 꺼도 일반 광고는 표시될 수 있으며, 이 설정은 Google이 이미 처리한 데이터를 앱에서 삭제해 달라는 요청과는 다릅니다.</p>
 
           <h2 id="kr-9">9. 문의처</h2>
           <p>개인정보 관련 문의는 아래 이메일로 연락해 주세요: <strong>hello@leeeo.app</strong></p>
 
           <h2 id="kr-10">10. 정책 변경</h2>
           <p>본 개인정보처리방침은 법령, 서비스 정책 또는 광고 파트너 정책 변경에 따라 수정될 수 있습니다. 중요한 변경 사항이 있을 경우 본 페이지 상단의 "최종 수정일"을 갱신하여 고지합니다.</p>
+          <p>변경 이력</p>
+          <ul>
+            <li>2026-12-17: 감사 카드, 경조사 알림, 엑셀·CSV 가져오기, 백업(1.1.7부터 Google 자동 백업에서 장부 제외) 안내를 추가하고, 기록 수정에 관한 문구를 바로잡았습니다.</li>
+          </ul>
         </div>
       </div>
 
@@ -135,12 +165,34 @@
           <ul>
             <li><strong>Profile</strong>: a display name (used for greetings — not an account)</li>
             <li><strong>Records</strong>: gift-money transactions (amount, type, date, counterparty name, memo, occasion type), per-counterparty aggregates, and custom categories</li>
+            <li><strong>Occasion reminders</strong>: event name, date, and reminder time</li>
           </ul>
           <p>When you export a backup, the JSON file contains your ledger. The storage provider or recipient you choose can receive that copy. A backup QR shown on the website also contains a recoverable copy of your ledger. Do not post it publicly or share it with people you do not trust.</p>
           <p>On Android, the App requests camera access when you choose to scan a backup QR and uses Google ML Kit to read it. Camera frames and decoded QR contents are processed on the device and are not sent to Google servers. ML Kit sends Google data such as the app version and package name, device model and operating system, an app-installation identifier, latency, errors and feature usage events for diagnostics and usage analytics. See <a href="https://developers.google.com/ml-kit/terms">Google ML Kit's privacy information</a> for details.</p>
           <p>ML Kit diagnostics are encrypted in transit over HTTPS and are not used for advertising. Diagnostics can include scan settings such as image format and resolution, and input and output sizes, but not camera frames or decoded QR contents. See <a href="https://developers.google.com/ml-kit/android-data-disclosure">Google's Android ML Kit data disclosure</a>.</p>
-          <p>The Android notification permission is used to show local reminders for occasions you schedule.</p>
-          <div class="callout">⚠️ The App does not offer cloud backup. Uninstalling the App deletes its local ledger. You can restore a backup you exported separately.</div>
+
+          <h2 id="en-thanks">Thank-you Cards (Sent as a Link)</h2>
+          <p>A thank-you card's content is carried after the <code>#</code> in the link you share: the occasion, paper color, recipient and sender names (both optional), and your message. Amounts, notes, and contact details from your ledger are not added.</p>
+          <p>The part after <code>#</code> is not sent to a server when the card is opened, and we do not store it on our servers. It is not encrypted, so <strong>anyone who has the link can read it</strong> and forward it.</p>
+          <p>The link has no expiry and opens for as long as we provide the card page. A link you have sent cannot be recalled or deleted. When you share, the app you choose (such as a messenger) receives the link and a short line of text, which includes the recipient's name if you entered one.</p>
+
+          <h2 id="en-reminders">Occasion Reminders</h2>
+          <p>The event name, date, how many days ahead to remind you, and the reminder time are <strong>stored only on your device (on the web, in that browser)</strong> and are not sent to our servers. They are not included in backup files, Android automatic backup, or device-to-device transfer, so you need to add them again on a new phone.</p>
+          <p>The notification permission is used only to show these reminders. The notification text does not include the event name or any amount. The Android app checks for a completed restart so reminders continue after you reboot your phone. On the web, reminders appear only when you open the app.</p>
+
+          <h2 id="en-import">Excel and CSV Import</h2>
+          <p>Excel (.xlsx) and CSV files you choose are read only on your device (on the web, in that browser) and are not uploaded to our servers. Records you review and import are stored as the records described in Section 2.</p>
+
+          <h2 id="en-backup">Backup and Changing Phones</h2>
+          <div class="callout">⚠️ Before you uninstall the App or change phones, make a backup file from <strong>Record backup (기록 백업)</strong> on the home screen. Uninstalling deletes the ledger stored in the App.</div>
+          <ul>
+            <li>We do not offer cloud backup of your ledger.</li>
+            <li><strong>From Android version 1.1.7</strong>, the ledger is not included in Google automatic backup (your Google Account).</li>
+            <li>Restoring an automatic backup made under 1.1.6 or earlier onto 1.1.7 <strong>will not bring your ledger back.</strong></li>
+            <li>Under 1.1.6 or earlier, your ledger may have been backed up automatically to your Google Account, depending on your phone's backup settings. Updating to 1.1.7 does not erase that backup, so it may remain.</li>
+            <li>Device-to-device transfer: on Android 12 or later the ledger may move with it; on Android 11 or earlier it does not. Make a backup file rather than relying on transfer alone.</li>
+          </ul>
+          <p><strong>To delete an earlier Android automatic backup</strong>, turn off Android Google Backup under Settings → Google → Backup, or delete it from your <a href="https://myaccount.google.com/dashboard/android">Google Account dashboard</a>. Menu names can vary by device. Turning backup off erases <strong>the whole phone's backup data</strong>, not only this App's (items backed up to Google Photos are kept). Read <a href="https://support.google.com/googleone/answer/9149304?hl=en&amp;co=GENIE.Platform%3DAndroid">Google's backup help</a> first.</p>
 
           <h2>3. Accounts and Server Storage</h2>
           <p>The ledger requires no sign-up or sign-in and is not sent to our servers. If you choose to publish a wedding invitation on the web, we store only the invitation data described below.</p>
@@ -168,13 +220,17 @@
           <p>The App is <strong>not directed at children under the age of 14</strong> (per the age threshold under Korean law). The Operator does not knowingly collect personal information from children under 14.</p>
 
           <h2>8. Data Deletion and Your Rights</h2>
-          <p>You can edit or delete your records in the App. Uninstalling removes records stored inside the App, but does not remove backup files you exported separately. To turn off ad personalization or reset or delete the advertising ID, see Android Settings → Google → All services → Ads. Turning off personalization does not necessarily remove ads, and it does not request deletion of data already processed by Google.</p>
+          <p>You can delete ledger records in the App. There is no function to edit a record, so to correct one, delete it and add it again. Uninstalling removes records stored inside the App, but does not remove backup files you exported separately. To turn off ad personalization or reset or delete the advertising ID, see Android Settings → Google → All services → Ads. Turning off personalization does not necessarily remove ads, and it does not request deletion of data already processed by Google.</p>
 
           <h2>9. Contact</h2>
           <p>For privacy inquiries, please contact: <strong>hello@leeeo.app</strong></p>
 
           <h2>10. Changes to This Policy</h2>
           <p>This Privacy Policy may be updated to reflect changes in law, our services, or our advertising partners' policies. Material changes will be reflected by updating the "Last updated" date at the top of this page.</p>
+          <p>Change history</p>
+          <ul>
+            <li>2026-12-17: Added thank-you cards, occasion reminders, Excel/CSV import, and backup (the ledger is left out of Google automatic backup from 1.1.7), and corrected the statement about editing records.</li>
+          </ul>
         </div>
       </div>
     </div>
