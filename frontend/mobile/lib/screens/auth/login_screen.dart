@@ -24,16 +24,6 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _submitGoogle() async {
-    setState(() => _error = null);
-    try {
-      await context.read<AuthProvider>().loginWithGoogle();
-      if (mounted) Navigator.pushReplacementNamed(context, '/home');
-    } catch (e) {
-      if (mounted) setState(() => _error = e.toString().contains('취소') ? null : 'Google 로그인에 실패했습니다');
-    }
-  }
-
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _error = null);
@@ -131,43 +121,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                     ),
-                  ),
-                ),
-
-                // 구분선
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Row(
-                    children: [
-                      Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('또는', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                      ),
-                      Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                    ],
-                  ),
-                ),
-
-                // 구글 로그인 버튼
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: OutlinedButton.icon(
-                    onPressed: isLoading ? null : _submitGoogle,
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Color(0xFFD1D5DB)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      backgroundColor: Colors.white,
-                    ),
-                    icon: Image.network(
-                      'https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg',
-                      width: 20,
-                      height: 20,
-                      errorBuilder: (_, _, _) => const Icon(Icons.g_mobiledata, size: 24),
-                    ),
-                    label: const Text('Google로 계속하기',
-                        style: TextStyle(fontSize: 15, color: Color(0xFF1E293B), fontWeight: FontWeight.w500)),
                   ),
                 ),
 

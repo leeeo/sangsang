@@ -1,25 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/api_client.dart';
 import '../core/app_config.dart';
 import '../data/local_store.dart';
 import '../models/user.dart';
-
-// Google OAuth 클라이언트 ID
-// 발급: https://console.cloud.google.com/apis/credentials
-// --dart-define=GOOGLE_CLIENT_ID=<your-client-id> 로 주입하거나
-// 아래 기본값을 직접 교체하세요.
-const _kGoogleClientId = String.fromEnvironment(
-  'GOOGLE_CLIENT_ID',
-  defaultValue: '', // TODO: Google Cloud Console에서 발급한 클라이언트 ID 입력
-);
-
-final _googleSignIn = GoogleSignIn(
-  clientId: _kGoogleClientId.isNotEmpty ? _kGoogleClientId : null,
-  scopes: ['email', 'profile'],
-);
 
 class AuthProvider extends ChangeNotifier {
   AuthProvider({LocalStore? store}) : _store = store ?? LocalStore.instance;
@@ -35,28 +20,6 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> forgotPassword(String email) async {
     await apiClient.dio.post('/auth/forgot-password', data: {'email': email});
-  }
-
-  Future<void> loginWithGoogle() async {
-    _isLoading = true;
-    notifyListeners();
-    try {
-      final account = await _googleSignIn.signIn();
-      if (account == null) throw Exception('구글 로그인이 취소되었습니다');
-
-      final auth = await account.authentication;
-      final idToken = auth.idToken;
-      if (idToken == null) throw Exception('Google ID 토큰을 가져오지 못했습니다');
-
-      final res = await apiClient.dio.post('/auth/google', data: {'id_token': idToken});
-      final token = res.data['access_token'] as String;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('access_token', token);
-      await fetchMe();
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
   }
 
   Future<void> register({

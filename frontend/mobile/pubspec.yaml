@@ -40,7 +40,6 @@ dependencies:
   url_launcher: ^6.3.2
   intl: ^0.20.0
   fl_chart: ^0.68.0
-  google_sign_in: ^6.2.0
   # 로컬 우선 모드 (APP_MODE=local, 기본): 기기 내 SQLite 저장
   sqflite: ^2.4.0
   path: ^1.9.0

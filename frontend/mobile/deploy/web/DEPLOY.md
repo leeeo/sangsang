@@ -9,7 +9,13 @@
 
 ```sh
 cd frontend/mobile
-flutter build web --release
+# 운영 빌드는 아래 값을 모두 넣는다. INVITATION_ORIGIN이 빠지면 청첩장 발행·삭제가 꺼진다
+# (11-30 이후 일반 재배포에서 빠져 12-17에 확인). 카카오 키 파일은 아래 '카카오톡 링크 공유' 참조.
+flutter build web --release \
+  --dart-define=INVITATION_ORIGIN=https://invite.leeeo.app \
+  --dart-define=KAKAO_LINK_SHARE_ENABLED=true \
+  "--dart-define-from-file=$USERPROFILE/.secrets/sangsang-share.json"
+grep -q 'invite.leeeo.app' build/web/main.dart.js || echo 'STOP: INVITATION_ORIGIN missing'
 release=$(git rev-parse --short HEAD)
 bundle=$(sha256sum build/web/main.dart.js | cut -d ' ' -f 1)
 tar -C build/web -cf "sangsang-$release.tar" .
@@ -31,7 +37,7 @@ ssh leeeo-vm "cd ~/apps/sangsang-web && bash activate.sh sangsang-$release.tar $
 
 ## 카카오톡 링크 공유 (선택)
 
-위 기본 빌드는 키가 없어 SDK를 불러오지 않는다. 시스템 공유나 복사를 사용한다.
+키와 플래그 없이 빌드하면 SDK를 불러오지 않는다. 시스템 공유나 복사를 사용한다.
 Android는 키 없이 시스템 공유 창에서 카카오톡 등 설치한 앱을 고른다.
 축의대 정산은 건수·전체 합계만 미리 보여 주고, 플랫폼과 관계없이 SDK에 넣지 않는다.
 
@@ -51,7 +57,7 @@ Android는 키 없이 시스템 공유 창에서 카카오톡 등 설치한 앱�
 3. `frontend/mobile`에서 활성 빌드와 전용 CSP를 만든다.
 
    ```powershell
-   flutter build web --release --dart-define=KAKAO_LINK_SHARE_ENABLED=true "--dart-define-from-file=$env:USERPROFILE\.secrets\sangsang-share.json"
+   flutter build web --release --dart-define=INVITATION_ORIGIN=https://invite.leeeo.app --dart-define=KAKAO_LINK_SHARE_ENABLED=true "--dart-define-from-file=$env:USERPROFILE\.secrets\sangsang-share.json"
    .\deploy\web\render-kakao-csp.ps1 -Output "$env:TEMP\sangsang-nginx-kakao.conf"
    ```
 

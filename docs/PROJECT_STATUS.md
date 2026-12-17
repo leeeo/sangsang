@@ -54,7 +54,7 @@ sangbu-sangjo/
 | DB | SQLite (로컬) / PostgreSQL (프로덕션 전환 가능) |
 | 인증 | JWT (python-jose), bcrypt, Google OAuth 2.0 (google-auth) |
 | 관리자 웹 | React 18, TypeScript, Vite, Recharts, React Router v6 |
-| 모바일 | Flutter 3, Provider, Dio, google_sign_in, shared_preferences |
+| 모바일 | Flutter 3, Provider, Dio, shared_preferences |
 | 테스트 | pytest, FastAPI TestClient (인메모리 SQLite) |
 
 ---
@@ -202,7 +202,7 @@ tests/
 ### Google OAuth 2.0
 
 ```
-[Flutter] → google_sign_in.signIn() → idToken 획득
+(앱의 Google 로그인은 2026-12-17에 제거. 웹에서 로그인 없이도 Google 스크립트가 로드됐다. 아래는 백엔드 엔드포인트만 남아 있다.)
 [Flutter] → POST /api/v1/auth/google { id_token }
 [백엔드]  → google-auth 라이브러리로 서명 검증
           → 신규: User 자동 생성 (username = email 앞부분 + 랜덤)
@@ -236,13 +236,11 @@ GOOGLE_CLIENT_ID=<Google Cloud Console에서 발급>
 ```bash
 # 개발
 flutter run \
-  --dart-define=API_URL=http://10.0.2.2:8000/api/v1 \
-  --dart-define=GOOGLE_CLIENT_ID=<your-client-id>
+  --dart-define=API_URL=http://10.0.2.2:8000/api/v1
 
 # 프로덕션
 flutter build apk \
-  --dart-define=API_URL=https://api.your-domain.com/api/v1 \
-  --dart-define=GOOGLE_CLIENT_ID=<your-client-id>
+  --dart-define=API_URL=https://api.your-domain.com/api/v1
 ```
 
 ### Google OAuth 설정 체크리스트

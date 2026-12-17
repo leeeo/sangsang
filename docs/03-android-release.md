@@ -26,8 +26,7 @@ storeFile=../upload-keystore.jks
 ```bash
 cd frontend/mobile
 flutter build appbundle --release \
-  --dart-define=API_URL=https://<railway 도메인>/api/v1 \
-  --dart-define=GOOGLE_CLIENT_ID=<구글 클라이언트 ID>
+  --dart-define=API_URL=https://<railway 도메인>/api/v1
 ```
 > `--dart-define` 없이 빌드하면 앱이 `localhost` 를 바라봐 실기기/프로덕션에서 동작하지 않습니다.
 
@@ -36,7 +35,7 @@ flutter build appbundle --release \
 
 **Settings > Secrets and variables > Actions**:
 - **Secrets**: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, `KEY_ALIAS`
-- **Variables**: `API_URL`(=`https://<railway>/api/v1`), `GOOGLE_CLIENT_ID`
+- **Variables**: `API_URL`(=`https://<railway>/api/v1`)
 
 키스토어 base64 인코딩 (Windows PowerShell):
 ```powershell
