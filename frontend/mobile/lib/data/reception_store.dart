@@ -132,6 +132,13 @@ class ReceptionSession {
     return base64Encode(await key.extractBytes());
   }
 
+  static final pinPattern = RegExp(r'^\d{4,6}$');
+
+  static String _newSalt() {
+    final random = Random.secure();
+    return base64Encode(List.generate(32, (_) => random.nextInt(256)));
+  }
+
   static Future<ReceptionSession> create({
     required String side,
     required String couple,
@@ -141,11 +148,11 @@ class ReceptionSession {
     if (!['신랑 측', '신부 측'].contains(side) ||
         ticketsReceived < 0 ||
         ticketsReceived > 100000 ||
-        !RegExp(r'^\d{4,6}$').hasMatch(pin)) {
+        !pinPattern.hasMatch(pin)) {
       throw const FormatException('식권은 0~100,000장, PIN은 숫자 4~6자리로 입력해 주세요.');
     }
     final random = Random.secure();
-    final salt = base64Encode(List.generate(32, (_) => random.nextInt(256)));
+    final salt = _newSalt();
     return ReceptionSession._(
       id: 'desk-${DateTime.now().microsecondsSinceEpoch}-${random.nextInt(1 << 30)}',
       side: side,
@@ -157,8 +164,24 @@ class ReceptionSession {
     );
   }
 
+  /// 백업 파일의 축의대에 이 기기에서 쓸 새 PIN을 건다([toBackupJson]은 PIN 확인값을 담지 않는다).
+  static Future<ReceptionSession> fromBackup(
+    Map<String, dynamic> json,
+    String pin,
+  ) async {
+    if (!pinPattern.hasMatch(pin)) {
+      throw const FormatException('PIN은 숫자 4~6자리로 입력해 주세요.');
+    }
+    final salt = _newSalt();
+    return ReceptionSession.fromJson({
+      ...json,
+      'salt': salt,
+      'pinHash': await _hash(pin, salt),
+    });
+  }
+
   Future<bool> verifyPin(String pin) async {
-    if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) return false;
+    if (!pinPattern.hasMatch(pin)) return false;
     final candidate = await _hash(pin, salt);
     var diff = candidate.length ^ pinHash.length;
     for (var i = 0; i < candidate.length && i < pinHash.length; i++) {
@@ -402,6 +425,11 @@ class ReceptionSession {
     'entries': entries.map((e) => e.toJson()).toList(),
     'handovers': handovers.map((h) => h.toJson()).toList(),
   };
+
+  /// 백업 파일용. PIN이 4~6자리라 파일을 가진 사람이 확인값에서 PIN을 추측할 수 있어 빼고 담는다.
+  Map<String, dynamic> toBackupJson() => toJson()
+    ..remove('salt')
+    ..remove('pinHash');
 
   factory ReceptionSession.fromJson(Map<String, dynamic> j) {
     final session = ReceptionSession._(

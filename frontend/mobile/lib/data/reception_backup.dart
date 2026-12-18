@@ -10,16 +10,20 @@ typedef BackupCounts = ({int added, int overwritten});
 class ReceptionBackup {
   ReceptionBackup._({
     ReceptionSession? desk,
+    Map<String, dynamic>? freshDesk,
     WeddingGuests? guestList,
     this.entries = (added: 0, overwritten: 0),
     this.guests = (added: 0, overwritten: 0),
     this.skippedEntries = 0,
     this.skippedGuests = 0,
-    this.usesBackupPin = false,
   }) : _desk = desk,
+       _freshDesk = freshDesk,
        _guestList = guestList;
 
   final ReceptionSession? _desk;
+
+  /// 빈 기기로 옮길 백업의 축의대. PIN 확인값이 없어 [apply]에서 새 PIN으로 만든다.
+  final Map<String, dynamic>? _freshDesk;
   final WeddingGuests? _guestList;
   final BackupCounts entries;
   final BackupCounts guests;
@@ -28,8 +32,8 @@ class ReceptionBackup {
   final int skippedEntries;
   final int skippedGuests;
 
-  /// The backup's desk fills an unused device, PIN included.
-  final bool usesBackupPin;
+  /// The backup's desk fills an unused device, which needs a new PIN.
+  bool get needsNewPin => _freshDesk != null;
 
   /// Adds this device's records to a ledger backup. A backup without any stays
   /// in format 1, which released apps can still restore.
@@ -42,7 +46,7 @@ class ReceptionBackup {
     return {
       ...ledger,
       'schema': 2,
-      'reception': ?desk?.toJson(),
+      'reception': ?desk?.toBackupJson(),
       if (list.rows.isNotEmpty) 'wedding_guests': list.toJson(),
     };
   }
@@ -50,27 +54,32 @@ class ReceptionBackup {
   /// [data] must have passed `BackupFormat.validate`.
   static Future<ReceptionBackup> plan(Map<String, dynamic> data) async {
     ReceptionSession? desk;
+    Map<String, dynamic>? freshDesk;
     WeddingGuests? list;
     var entries = (added: 0, overwritten: 0);
     var guests = (added: 0, overwritten: 0);
     var skippedEntries = 0;
     var skippedGuests = 0;
-    var usesBackupPin = false;
 
     final savedDesk = data['reception'] as Map<String, dynamic>?;
     if (savedDesk != null) {
-      final incoming = ReceptionSession.fromJson(savedDesk);
+      final receipts = (savedDesk['entries'] as List).length;
       final current = await ReceptionStore.load();
       if (current == null ||
           (current.entries.isEmpty && current.handovers.isEmpty)) {
-        desk = incoming;
-        usesBackupPin = true;
-        entries = (added: incoming.entries.length, overwritten: 0);
-      } else if (current.id == incoming.id) {
+        freshDesk = savedDesk;
+        entries = (added: receipts, overwritten: 0);
+      } else if (current.id == savedDesk['id']) {
+        // 합치는 축의대는 이 기기의 PIN을 그대로 쓴다.
+        final incoming = ReceptionSession.fromJson({
+          ...savedDesk,
+          'salt': current.salt,
+          'pinHash': current.pinHash,
+        });
         entries = _mergeDesk(current, incoming);
         desk = current;
       } else {
-        skippedEntries = incoming.entries.length;
+        skippedEntries = receipts;
       }
     }
 
@@ -102,18 +111,26 @@ class ReceptionBackup {
 
     return ReceptionBackup._(
       desk: desk,
+      freshDesk: freshDesk,
       guestList: list,
       entries: entries,
       guests: guests,
       skippedEntries: skippedEntries,
       skippedGuests: skippedGuests,
-      usesBackupPin: usesBackupPin,
     );
   }
 
-  Future<void> apply() async {
+  /// [pin]은 [needsNewPin]일 때 이 기기에서 쓸 축의대 PIN이다.
+  Future<void> apply({String? pin}) async {
+    final fresh = _freshDesk;
+    final desk = fresh == null
+        ? _desk
+        : await ReceptionSession.fromBackup(
+            fresh,
+            pin ?? (throw StateError('새 축의대 PIN이 필요해요.')),
+          );
     if (_guestList != null) await _guestList.save();
-    if (_desk != null) await ReceptionStore.save(_desk);
+    if (desk != null) await ReceptionStore.save(desk);
   }
 
   /// A receipt keeps its identity across copies of the same desk: transfers by

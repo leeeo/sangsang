@@ -27,11 +27,21 @@ Map<String, dynamic> _ledger() => {
 Future<Uint8List> _export() async =>
     BackupFormat.encode(await ReceptionBackup.addTo(_ledger()));
 
+const _newPin = '2468';
+
 Future<ReceptionBackup> _restore(Uint8List bytes) async {
   final plan = await ReceptionBackup.plan(BackupFormat.decode(bytes));
-  await plan.apply();
+  await plan.apply(pin: plan.needsNewPin ? _newPin : null);
   return plan;
 }
+
+/// 새 기기는 새 PIN을 거므로 PIN 확인값만 다르다.
+Map<String, Object?> _withoutPin(Map<String, Object?> stored) => {
+  ...stored,
+  ReceptionStore.key: {...stored[ReceptionStore.key] as Map}
+    ..remove('salt')
+    ..remove('pinHash'),
+};
 
 Future<Map<String, Object?>> _stored() async {
   final prefs = await SharedPreferences.getInstance();
@@ -64,7 +74,23 @@ void main() {
     expect(plan.entries, (added: 2, overwritten: 0));
     expect(plan.guests, (added: 2, overwritten: 0));
     expect((plan.skippedEntries, plan.skippedGuests), (0, 0));
-    expect(await _stored(), before);
+    expect(_withoutPin(await _stored()), _withoutPin(before));
+    expect(await (await ReceptionStore.load())!.verifyPin(_newPin), isTrue);
+  });
+
+  test('백업 파일에는 축의대 PIN 확인값을 담지 않고, 새 기기는 새 PIN이 있어야 넣는다', () async {
+    await seedDevice(desk: desk(), guests: guests());
+    final bytes = await _export();
+    final file = jsonDecode(utf8.decode(bytes)) as Map;
+    expect((file['reception'] as Map).keys, isNot(anyOf(contains('salt'), contains('pinHash'))));
+    expect(utf8.decode(bytes), isNot(contains(desk()['pinHash'] as String)));
+
+    SharedPreferences.setMockInitialValues({});
+    final plan = await ReceptionBackup.plan(BackupFormat.decode(bytes));
+    expect(plan.needsNewPin, isTrue);
+    await expectLater(plan.apply(), throwsStateError);
+    await expectLater(plan.apply(pin: '12'), throwsFormatException);
+    expect(await ReceptionStore.load(), isNull);
   });
 
   test('축의대·하객 기록이 없으면 구 버전도 읽는 형식 1로 만든다', () async {
@@ -182,7 +208,8 @@ void main() {
     );
     final plan = await _restore(bytes);
     expect(plan.entries, (added: 2, overwritten: 0));
-    expect(await _stored(), before);
+    expect(_withoutPin(await _stored()), _withoutPin(before));
+    expect(await (await ReceptionStore.load())!.verifyPin(_newPin), isTrue);
   });
 
   test('깨진 축의대·하객 항목이 든 파일은 읽지 않는다', () async {

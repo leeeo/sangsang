@@ -67,7 +67,9 @@ Uint8List _backupFile() => Uint8List.fromList(
       'categories': <Object>[],
       'relationships': <Object>[],
       'transactions': <Object>[],
-      'reception': desk(),
+      'reception': desk()
+        ..remove('salt')
+        ..remove('pinHash'),
       'wedding_guests': guests(),
     }),
   ),
@@ -82,12 +84,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('축의대 접수 2건을 추가하고, 0건을 덮어써요'), findsOneWidget);
     expect(find.textContaining('하객 2명을 추가하고, 0명을 덮어써요'), findsOneWidget);
-    expect(find.textContaining('PIN은 백업할 때의 번호'), findsOneWidget);
+    expect(find.textContaining('새 PIN을 정해 주세요'), findsOneWidget);
     expect(await ReceptionStore.load(), isNull);
 
-    await tester.tap(find.text('덮어쓰고 가져오기'));
+    // PIN을 넣기 전에는 가져올 수 없다.
+    final confirm = find.widgetWithText(FilledButton, '덮어쓰고 가져오기');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), '2468');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+
+    await tester.tap(confirm);
+    // 새 PIN 계산(PBKDF2)은 1000번마다 Future.delayed로 쉬므로, 가짜 시계를 넘겨 끝까지 돌린다.
+    await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
-    expect((await ReceptionStore.load())!.entries, hasLength(2));
+    final restored = (await ReceptionStore.load())!;
+    expect(restored.entries, hasLength(2));
+    // PIN 확인도 PBKDF2라 실제 시간에서 기다린다.
+    expect(await tester.runAsync(() => restored.verifyPin('2468')), isTrue);
     expect((await WeddingGuests.load()).rows, hasLength(2));
     expect(find.textContaining('축의대 접수 2건, 하객 2명'), findsOneWidget);
   });

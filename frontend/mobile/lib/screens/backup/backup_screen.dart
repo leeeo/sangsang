@@ -14,6 +14,7 @@ import '../../data/backup_format.dart';
 import '../../data/backup_qr.dart';
 import '../../data/local_store.dart';
 import '../../data/reception_backup.dart';
+import '../../data/reception_store.dart' show ReceptionSession;
 import '../../data/web_backup_reminder.dart';
 import '../../providers/auth_provider.dart';
 import '../../widgets/android_app_card.dart';
@@ -203,7 +204,7 @@ class _BackupScreenState extends State<BackupScreen> {
     final receptionNotes = [
       if (data.containsKey('reception') && skippedEntries == 0)
         '축의대 접수 ${entries.added}건을 추가하고, ${entries.overwritten}건을 덮어써요. '
-            '${reception.usesBackupPin ? '축의대 PIN은 백업할 때의 번호예요.' : '축의대 PIN은 이 기기의 번호 그대로예요.'}',
+            '${reception.needsNewPin ? '축의대 PIN은 백업 파일에 담지 않아요. 이 기기에서 쓸 새 PIN을 정해 주세요.' : '축의대 PIN은 이 기기의 번호 그대로예요.'}',
       if (data.containsKey('wedding_guests') && skippedGuests == 0)
         '하객 ${guests.added}명을 추가하고, ${guests.overwritten}명을 덮어써요.',
       if (skippedEntries > 0)
@@ -213,36 +214,33 @@ class _BackupScreenState extends State<BackupScreen> {
         '이 기기의 하객 명단이 다른 예식이거나 합치면 500명을 넘어 '
             '백업의 하객 $skippedGuests명은 넣지 않아요.',
     ];
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showDialog<({String pin})>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('백업 복원'),
-        scrollable: true,
-        content: Text([
+      builder: (_) => _RestoreDialog(
+        message: [
           '새 기록 ${preview.added}건을 추가하고, 같은 기록 ${preview.overwritten}건을 덮어써요.',
           ...receptionNotes,
           '백업에 있는 프로필도 바뀔 수 있어요. 계속할까요?',
-        ].join('\n')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('취소')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('덮어쓰고 가져오기'),
-          ),
-        ],
+        ].join('\n'),
+        needsPin: reception.needsNewPin,
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed == null || !mounted) return;
+    final newPin = confirmed.pin;
 
     // async gap 전에 context 의존 객체를 미리 확보
     final auth = context.read<AuthProvider>();
     final navigator = Navigator.of(context);
     final count = await _store.importBackup(data);
-    await reception.apply();
+    try {
+      await reception.apply(pin: reception.needsNewPin ? newPin : null);
+    } catch (_) {
+      // 장부는 이미 들어갔다. 다시 복원하면 같은 기록은 덮어쓰므로 이어서 넣을 수 있다.
+      await auth.fetchMe();
+      _snack('장부 기록 $count건은 복원했어요. 축의대·하객 기록은 저장하지 못했어요. '
+          '같은 파일로 다시 복원하면 이어서 넣어요.', error: true);
+      return;
+    }
     await auth.fetchMe();
     if (!mounted) return;
     final entryCount = entries.added + entries.overwritten;
@@ -366,6 +364,63 @@ class _BackupScreenState extends State<BackupScreen> {
             ),
         ],
       )),
+    );
+  }
+}
+
+/// 복원 확인창. 축의대가 새로 들어오면 이 기기에서 쓸 새 PIN을 받는다.
+class _RestoreDialog extends StatefulWidget {
+  const _RestoreDialog({required this.message, required this.needsPin});
+
+  final String message;
+  final bool needsPin;
+
+  @override
+  State<_RestoreDialog> createState() => _RestoreDialogState();
+}
+
+class _RestoreDialogState extends State<_RestoreDialog> {
+  final _pin = TextEditingController();
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = !widget.needsPin || ReceptionSession.pinPattern.hasMatch(_pin.text);
+    return AlertDialog(
+      title: const Text('백업 복원'),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.message),
+          if (widget.needsPin)
+            TextField(
+              controller: _pin,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(labelText: '새 축의대 PIN (숫자 4~6자리)'),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('취소')),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
+          ),
+          onPressed: ready ? () => Navigator.pop(context, (pin: _pin.text)) : null,
+          child: const Text('덮어쓰고 가져오기'),
+        ),
+      ],
     );
   }
 }

@@ -146,8 +146,6 @@ abstract final class BackupFormat {
     'couple': _text,
     'ticketsReceived': _count,
     'createdAt': _date,
-    'salt': _base64,
-    'pinHash': _base64,
     'nextNumber': _count,
     'weddingEventId': _optionalText,
     'groups': _list,
@@ -236,11 +234,6 @@ abstract final class BackupFormat {
       ReceptionMethod.values.any((method) => method.name == v);
   static bool _reply(Object? v) =>
       GuestReply.values.any((reply) => reply.name == v);
-  static bool _base64(Object? v) =>
-      v is String &&
-      v.length <= 128 &&
-      v.length % 4 == 0 &&
-      RegExp(r'^[A-Za-z0-9+/]+={0,2}$').hasMatch(v);
   static bool _text(Object? v, [int max = 16384]) =>
       v is String && v.length <= max && !v.contains('\u0000');
   static bool _date(Object? v) =>
