@@ -8,6 +8,9 @@ class _Worker {
   var alive = true;
   var delay = Duration.zero;
   final received = <String>[];
+
+  /// 있으면 IndexedDB 기록(`readDatabaseBytes`)이 이것이 끝날 때까지 안 끝난다.
+  Completer<void>? flushing;
 }
 
 class _Browser {
@@ -34,6 +37,7 @@ class _Link implements DbWorkerLink {
     final transaction = args['transactionId'];
     worker.received.add(transaction == null ? sql : '$sql @$transaction');
     if (worker.delay > Duration.zero) await Future<void>.delayed(worker.delay);
+    if (method == 'readDatabaseBytes') await worker.flushing?.future;
     if (method == 'openDatabase') return {'id': 1};
     if (sql.startsWith('BEGIN')) return {'transactionId': 1};
     if (sql == 'bad sql') throw const FormatException('syntax error');
@@ -99,7 +103,53 @@ void main() {
     // 새 트랜잭션은 새 워커의 번호로 전달된다.
     final again = await execute('BEGIN IMMEDIATE', begin: true) as Map;
     await execute('COMMIT', transaction: again['transactionId'] as int);
-    expect(browser.worker.received.last, 'COMMIT @1');
+    expect(browser.worker.received.reversed.take(2),
+        ['readDatabaseBytes', 'COMMIT @1']);
+  });
+
+  testWidgets('확정된 쓰기는 IndexedDB 기록이 끝난 뒤에만 끝난다', (tester) async {
+    await open();
+    browser.worker.flushing = Completer<void>();
+
+    var saved = false;
+    unawaited(execute('INSERT INTO people VALUES (1)').then((_) => saved = true));
+    await tester.pump();
+    expect(browser.worker.received.last, 'readDatabaseBytes');
+    expect(saved, isFalse);
+    browser.worker.flushing!.complete();
+    await tester.pump();
+    expect(saved, isTrue);
+
+    // 읽기, 트랜잭션 시작과 그 안의 문장은 기다리지 않고, COMMIT에서 한 번 기다린다.
+    browser.worker.received.clear();
+    await execute('SELECT 1');
+    final begun = await execute('BEGIN IMMEDIATE', begin: true) as Map;
+    final transaction = begun['transactionId'] as int;
+    await execute('DELETE FROM people', transaction: transaction);
+    await execute('COMMIT', transaction: transaction);
+    expect(browser.worker.received, [
+      'SELECT 1',
+      'BEGIN IMMEDIATE',
+      'DELETE FROM people @1',
+      'COMMIT @1',
+      'readDatabaseBytes',
+    ]);
+  });
+
+  testWidgets('기록을 기다리는 사이 워커가 사라지면 저장했다고 알리지 않는다', (tester) async {
+    await open();
+    browser.worker.flushing = Completer<void>();
+
+    Object? error;
+    unawaited(execute('INSERT INTO people VALUES (1)')
+        .then<void>((_) {}, onError: (Object e) {
+      error = e;
+    }));
+    await tester.pump();
+    browser.worker.alive = false;
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(error, isA<DbWorkerLost>());
   });
 
   testWidgets('느리지만 살아 있는 워커에는 한 번만 보낸다', (tester) async {

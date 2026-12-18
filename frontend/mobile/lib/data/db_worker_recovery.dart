@@ -63,7 +63,9 @@ class RecoveringDbInvoker {
       final reply = await _send(
           session, method, args == null ? arguments : _toWorker(session, args));
       if (reply != null) {
-        return _fromWorker(session, method, args, reply.value);
+        final result = _fromWorker(session, method, args, reply.value);
+        if (_commits(method, args)) await _persist(session);
+        return result;
       }
     }
     throw const DbWorkerLost();
@@ -119,6 +121,35 @@ class RecoveringDbInvoker {
       return pending.timeout(Duration.zero, onTimeout: () => null);
     }
   }
+
+  /// 워커의 IndexedDB 파일 시스템은 커밋한 내용을 나중에 기록한다(sqlite3 `IndexedDbFileSystem`은
+  /// 내구성을 보장하지 않고 `flush`로만 기다릴 수 있다). 그 사이 워커가 끝나면 저장했다고 알린
+  /// 기록이 사라진다. 워커가 `flush`를 부르는 유일한 호출이 `readDatabaseBytes`라서, 확정된 쓰기
+  /// 뒤에 그것을 보내 기록이 끝날 때까지 결과를 돌려주지 않는다.
+  Future<void> _persist(_Session session) async {
+    for (final path in {for (final args in _opened.values) args['path']}) {
+      final flushed = await _send(session, 'readDatabaseBytes', {'path': path});
+      if (flushed == null) throw const DbWorkerLost();
+      flushed.value;
+    }
+  }
+
+  /// 트랜잭션 밖에서 내용을 바꾸는 호출과 COMMIT. 트랜잭션 안의 문장은 COMMIT 때 한 번만 기다린다.
+  static bool _commits(String method, Map<Object?, Object?>? args) {
+    final sql = _sql(args).trimLeft().toUpperCase();
+    if (sql.startsWith('COMMIT') || sql.startsWith('END')) return true;
+    final transaction = args?['transactionId'] as int?;
+    if (transaction != null && transaction >= 0) return false;
+    return switch (method) {
+      'insert' || 'update' || 'batch' => true,
+      'execute' => _writes.any(sql.startsWith),
+      _ => false,
+    };
+  }
+
+  static const _writes = [
+    'INSERT', 'UPDATE', 'DELETE', 'REPLACE', 'CREATE', 'DROP', 'ALTER',
+  ];
 
   Map<Object?, Object?> _toWorker(_Session session, Map<Object?, Object?> args) {
     final id = args['id'];
