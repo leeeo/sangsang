@@ -39,12 +39,18 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // 저장된 화면 테마(기본: 기기 설정)를 첫 화면 전에 읽어 깜빡임을 막는다. 실패해도 기기 설정으로 동작.
   final themeController = ThemeModeController();
-  await themeController.load();
+  final tabHaptics = LeeeoTabHapticsController();
+  await Future.wait([themeController.load(), tabHaptics.load()]);
   final appInfo = buildAppInfo(version: await _versionLabel());
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<ThemeModeController>.value(value: themeController),
+        ChangeNotifierProvider<ThemeModeController>.value(
+          value: themeController,
+        ),
+        ChangeNotifierProvider<LeeeoTabHapticsController>.value(
+          value: tabHaptics,
+        ),
         Provider<LeeeoAppConfig>.value(value: appInfo),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => TransactionProvider()),
@@ -107,25 +113,34 @@ class _SangbuSangjoAppState extends State<SangbuSangjoApp> {
     }
     _busy = true;
     try {
-      final value = await _transfer.invokeMethod<Object>('take', BackupFormat.maxBytes);
+      final value = await _transfer.invokeMethod<Object>(
+        'take',
+        BackupFormat.maxBytes,
+      );
       final nav = navigatorKey.currentState;
       if (!mounted || nav == null) return;
       if (value == 'home') {
-        final path = context.read<AuthProvider>().isLoggedIn ? '/home' : '/setup';
+        final path = context.read<AuthProvider>().isLoggedIn
+            ? '/home'
+            : '/setup';
         nav.pushNamedAndRemoveUntil(path, (_) => false);
       } else if (value is Uint8List) {
-        await nav.push<void>(MaterialPageRoute(
-          builder: (_) => BackupScreen(sharedBackup: value),
-        ));
+        await nav.push<void>(
+          MaterialPageRoute(builder: (_) => BackupScreen(sharedBackup: value)),
+        );
       }
     } on MissingPluginException {
       // Android 채널을 설치하지 않은 위젯 테스트.
     } on PlatformException catch (e) {
-      _messages.currentState?.showSnackBar(SnackBar(
-        content: Text(e.code == 'too_large'
-            ? BackupFormat.tooLarge
-            : '백업 파일을 열 수 없어요. 기록 보관에서 파일을 직접 골라 주세요.'),
-      ));
+      _messages.currentState?.showSnackBar(
+        SnackBar(
+          content: Text(
+            e.code == 'too_large'
+                ? BackupFormat.tooLarge
+                : '백업 파일을 열 수 없어요. 기록 보관에서 파일을 직접 골라 주세요.',
+          ),
+        ),
+      );
     } finally {
       _busy = false;
       if (_changed && mounted) {
@@ -153,10 +168,14 @@ class _SangbuSangjoAppState extends State<SangbuSangjoApp> {
       supportedLocales: const [Locale('ko', 'KR')],
       // 웹 새로고침 시 주소(/home 등)와 관계없이 진입점부터 시작해 불필요한 '뒤로'를 막는다.
       onGenerateInitialRoutes: (_) => [
-        MaterialPageRoute(builder: (_) => _AppEntryPoint(onReady: () {
-          _ready = true;
-          _openTransfer();
-        })),
+        MaterialPageRoute(
+          builder: (_) => _AppEntryPoint(
+            onReady: () {
+              _ready = true;
+              _openTransfer();
+            },
+          ),
+        ),
       ],
       routes: {
         if (!AppConfig.isLocal) '/login': (_) => const LoginScreen(),
@@ -222,7 +241,9 @@ class _AppEntryPointState extends State<_AppEntryPoint> {
         // 로컬 모드: 프로필 없으면 최초 설정 화면, 서버 모드: 로그인 화면
         final entry = AppConfig.isLocal ? '/setup' : '/login';
         Navigator.pushReplacementNamed(
-            context, auth.isLoggedIn ? '/home' : entry);
+          context,
+          auth.isLoggedIn ? '/home' : entry,
+        );
         widget.onReady();
       }
     } catch (_) {

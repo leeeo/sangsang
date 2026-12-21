@@ -15,6 +15,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) => LeeeoSettingsScreen(
     config: context.read<LeeeoAppConfig>(),
     themeController: context.read<ThemeModeController>(),
+    tabHapticsController: context.read<LeeeoTabHapticsController?>(),
     trailing: [
       ListTile(
         key: const ValueKey('practice-open'),
