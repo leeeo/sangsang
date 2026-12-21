@@ -229,7 +229,10 @@ void main() {
         );
         expect(find.bySemanticsLabel(RegExp('답례할 때 참고')), findsWidgets);
         expect(find.bySemanticsLabel(RegExp('정산 완료')), findsWidgets);
-        await tester.tap(find.text('같은 예시'));
+        final exchange = find.text('같은 예시');
+        await tester.ensureVisible(exchange);
+        await tester.pumpAndSettle();
+        await tester.tap(exchange);
         await tester.pumpAndSettle();
         expect(find.text('주고받은 내역'), findsOneWidget);
         expect(find.bySemanticsLabel(RegExp('정산 완료')), findsWidgets);
