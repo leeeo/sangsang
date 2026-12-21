@@ -54,7 +54,7 @@ dependencies:
     git:
       url: https://github.com/leeeo/leeeo-app.git
       path: packages/leeeo_app_core
-      ref: 86504246f07058e3e8be429f1a16b9e082cbc80e
+      ref: leeeo_app_core-v0.2.0
   # 수익화: AdMob (UMP 동의 → iOS ATT → SDK, 배너 + 전면). 단위 ID는 lib/monetization/ad_config.dart
   leeeo_ads:
     git:

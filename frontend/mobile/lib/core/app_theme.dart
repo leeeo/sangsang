@@ -79,20 +79,10 @@ abstract final class AppTheme {
     return base.copyWith(
       scaffoldBackgroundColor: canvas,
       textTheme: base.textTheme.copyWith(
-        bodyLarge: base.textTheme.bodyLarge?.copyWith(
-          fontSize: 17,
-          height: 1.5,
-        ),
-        bodyMedium: base.textTheme.bodyMedium?.copyWith(
-          fontSize: 16,
-          height: 1.45,
-        ),
-        bodySmall: base.textTheme.bodySmall?.copyWith(
-          fontSize: 14,
-          height: 1.4,
-        ),
+        bodyLarge: base.textTheme.bodyLarge?.copyWith(height: 1.5),
+        bodyMedium: base.textTheme.bodyMedium?.copyWith(height: 1.45),
+        bodySmall: base.textTheme.bodySmall?.copyWith(height: 1.4),
         titleLarge: base.textTheme.titleLarge?.copyWith(
-          fontSize: 22,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -107,22 +97,26 @@ abstract final class AppTheme {
         color: scheme.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(LeeeoRadius.medium),
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surface,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
+          horizontal: LeeeoSpace.lg,
+          vertical: LeeeoSpace.lg,
         ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(LeeeoRadius.control),
+        ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(LeeeoRadius.control),
           borderSide: BorderSide(color: scheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(LeeeoRadius.control),
           borderSide: BorderSide(color: scheme.primary, width: 2),
         ),
       ),
@@ -130,9 +124,12 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           minimumSize: const Size(64, 52),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(LeeeoRadius.control),
           ),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+            fontSize: LeeeoType.body,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
@@ -148,16 +145,20 @@ abstract final class AppTheme {
         highlightElevation: 0,
         focusElevation: 0,
         hoverElevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(LeeeoRadius.control),
+        ),
       ),
       chipTheme: base.chipTheme.copyWith(
         side: BorderSide.none,
         selectedColor: scheme.primary.withAlpha(28),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        padding: const EdgeInsets.all(LeeeoSpace.sm),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(LeeeoRadius.control),
+        ),
       ),
     );
   }

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:leeeo_app_core/leeeo_app_core.dart';
+import 'package:provider/provider.dart';
 
 class PageBody extends StatelessWidget {
   final Widget child;
@@ -21,39 +23,46 @@ class AppNavigation extends StatelessWidget {
 
   const AppNavigation({super.key, required this.index});
 
-  static const routes = ['/home', '/transactions', '/relationships', '/analytics'];
+  static const routes = [
+    '/home',
+    '/transactions',
+    '/relationships',
+    '/analytics',
+  ];
 
   @override
-  Widget build(BuildContext context) => NavigationBar(
+  Widget build(BuildContext context) => LeeeoNavigationBar(
     selectedIndex: index,
+    hapticsEnabled:
+        context.watch<LeeeoTabHapticsController?>()?.enabled ?? false,
     onDestinationSelected: (selected) {
       if (selected != index) {
         Navigator.pushReplacementNamed(context, routes[selected]);
       }
     },
     destinations: const [
-      NavigationDestination(
+      LeeeoDestination(
         key: ValueKey('nav-home'),
-        icon: Icon(Icons.home_outlined),
-        selectedIcon: Icon(Icons.home_rounded),
+        icon: Icons.home_outlined,
+        selectedIcon: Icons.home_rounded,
         label: '홈',
       ),
-      NavigationDestination(
+      LeeeoDestination(
         key: ValueKey('nav-records'),
-        icon: Icon(Icons.history_outlined),
-        selectedIcon: Icon(Icons.history_rounded),
+        icon: Icons.history_outlined,
+        selectedIcon: Icons.history_rounded,
         label: '기록',
       ),
-      NavigationDestination(
+      LeeeoDestination(
         key: ValueKey('nav-people'),
-        icon: Icon(Icons.people_outline),
-        selectedIcon: Icon(Icons.people),
+        icon: Icons.people_outline,
+        selectedIcon: Icons.people,
         label: '사람',
       ),
-      NavigationDestination(
+      LeeeoDestination(
         key: ValueKey('nav-review'),
-        icon: Icon(Icons.insights_outlined),
-        selectedIcon: Icon(Icons.insights),
+        icon: Icons.insights_outlined,
+        selectedIcon: Icons.insights,
         label: '돌아보기',
       ),
     ],
@@ -81,19 +90,29 @@ class AppEmptyState extends StatelessWidget {
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 440),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(LeeeoSpace.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 16),
-            Text(title, style: Theme.of(context).textTheme.titleMedium,
-                textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            Text(message, style: Theme.of(context).textTheme.bodySmall,
-                textAlign: TextAlign.center),
+            Icon(
+              icon,
+              size: LeeeoSpace.touch,
+              color: LeeeoColors.of(context).primary,
+            ),
+            const SizedBox(height: LeeeoSpace.lg),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: LeeeoSpace.sm),
+            Text(
+              message,
+              style: Theme.of(context).textTheme.bodySmall,
+              textAlign: TextAlign.center,
+            ),
             if (onAction != null && actionLabel != null) ...[
-              const SizedBox(height: 20),
+              const SizedBox(height: LeeeoSpace.lg + LeeeoSpace.xs),
               FilledButton(onPressed: onAction, child: Text(actionLabel!)),
             ],
           ],
@@ -107,7 +126,11 @@ class AppErrorState extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
 
-  const AppErrorState({super.key, required this.message, required this.onRetry});
+  const AppErrorState({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) => AppEmptyState(

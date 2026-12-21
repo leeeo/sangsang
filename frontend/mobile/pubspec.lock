@@ -338,11 +338,11 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/leeeo_app_core"
-      ref: "86504246f07058e3e8be429f1a16b9e082cbc80e"
-      resolved-ref: "86504246f07058e3e8be429f1a16b9e082cbc80e"
+      ref: "leeeo_app_core-v0.2.0"
+      resolved-ref: d2992970f046df864016b18aa6ba090c6165a547
       url: "https://github.com/leeeo/leeeo-app.git"
     source: git
-    version: "0.1.1"
+    version: "0.2.0"
   lints:
     dependency: transitive
     description:
