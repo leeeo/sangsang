@@ -15,7 +15,6 @@ class RecordTile extends StatelessWidget {
   final Transaction? _record;
   final VoidCallback? onDelete;
   final int? sameNameNumber;
-  final bool compact;
   final bool shortDate;
   final bool firstInGroup;
   final bool lastInGroup;
@@ -23,21 +22,6 @@ class RecordTile extends StatelessWidget {
   final bool personTimeline;
   final String? relationshipLabel;
   final VoidCallback? onOpenPerson;
-
-  const RecordTile({
-    super.key,
-    required Transaction record,
-    this.onDelete,
-    this.sameNameNumber,
-    this.showEvent = false,
-    this.relationshipLabel,
-    this.onOpenPerson,
-  }) : _record = record,
-       compact = false,
-       personTimeline = false,
-       shortDate = false,
-       firstInGroup = true,
-       lastInGroup = true;
 
   const RecordTile.compact({
     super.key,
@@ -51,8 +35,7 @@ class RecordTile extends StatelessWidget {
     this.shortDate = false,
     required this.firstInGroup,
     required this.lastInGroup,
-  }) : _record = record,
-       compact = true;
+  }) : _record = record;
 
   const RecordTile.skeleton({
     super.key,
@@ -65,17 +48,7 @@ class RecordTile extends StatelessWidget {
        personTimeline = false,
        relationshipLabel = null,
        onOpenPerson = null,
-       compact = true,
        shortDate = true;
-
-  static IconData eventIcon(String? type) => switch (type) {
-    'wedding' => Icons.favorite_outline,
-    'funeral' => Icons.local_florist_outlined,
-    'birthday' => Icons.cake_outlined,
-    'baby' => Icons.child_care_outlined,
-    'housewarming' => Icons.home_outlined,
-    _ => Icons.volunteer_activism_outlined,
-  };
 
   @override
   Widget build(BuildContext context) {
@@ -117,119 +90,55 @@ class RecordTile extends StatelessWidget {
           direction,
           relationship,
         );
-    if (compact) {
-      final date = DateFormat(
-        shortDate ? 'MM.dd' : 'yyyy.MM.dd',
-      ).format(record.transactionDate);
-      final metaStyle = _meta.copyWith(color: colors.onSurfaceVariant);
-      final memo = personTimeline
-          ? record.memo?.trim().replaceAll(RegExp(r'\s+'), ' ')
-          : null;
-      final title = personTimeline && category == '분류 미지정' && event != null
-          ? transactionEvents[event] ?? category
-          : personTimeline
-          ? category
-          : name;
-      final dateText = Text(date, style: metaStyle);
-      final categoryLabel = [
-        if (relationship != null && relationship.isNotEmpty) relationship,
-        eventLabel,
-      ].join(' · ');
-      final directionText = Text(
-        direction,
-        style: _meta.copyWith(color: color),
-      );
-      return _compactFrame(
-        context,
-        title: Text(
-          title,
-          style: _title,
-          maxLines: personTimeline ? null : 1,
-          overflow: personTimeline ? null : TextOverflow.ellipsis,
-        ),
-        amount: AmountText(
-          amount: record.amount,
-          isExpense: record.isExpense,
-          fontSize: LeeeoType.body,
-        ),
-        meta: Text('$categoryLabel · $date', style: metaStyle),
-        memo: memo == null || memo.isEmpty
-            ? null
-            : Text(
-                memo,
-                style: metaStyle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-        tableCategory: Text(
-          categoryLabel,
-          style: metaStyle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        tableDate: dateText,
-        directionText: directionText,
-        direction: ExcludeSemantics(child: directionText),
-        details: details,
-      );
-    }
-    return _frame(
+    final date = DateFormat(
+      shortDate ? 'MM.dd' : 'yyyy.MM.dd',
+    ).format(record.transactionDate);
+    final metaStyle = _meta.copyWith(color: colors.onSurfaceVariant);
+    final memo = personTimeline
+        ? record.memo?.trim().replaceAll(RegExp(r'\s+'), ' ')
+        : null;
+    final title = personTimeline && category == '분류 미지정' && event != null
+        ? transactionEvents[event] ?? category
+        : personTimeline
+        ? category
+        : name;
+    final dateText = Text(date, style: metaStyle);
+    final categoryLabel = [
+      if (relationship != null && relationship.isNotEmpty) relationship,
+      eventLabel,
+    ].join(' · ');
+    final directionText = Text(direction, style: _meta.copyWith(color: color));
+    return _compactFrame(
       context,
-      leading: Container(
-        width: _iconSize,
-        height: _iconSize,
-        decoration: BoxDecoration(
-          color: color.withAlpha(24),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(eventIcon(record.eventType), color: color),
-      ),
       title: Text(
-        name,
+        title,
         style: _title,
-        maxLines: showEvent ? null : 2,
-        overflow: showEvent ? null : TextOverflow.ellipsis,
-      ),
-      trailing: onDelete != null
-          ? IconButton(
-              key: ValueKey('delete-${record.id}'),
-              tooltip: '기록 삭제',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: onDelete,
-            )
-          : Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
-      duplicate: sameNameNumber == null
-          ? null
-          : Text(
-              '같은 이름의 기록 $sameNameNumber',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
-            ),
-      meta: Text(
-        [
-          if (relationship != null && relationship.isNotEmpty) relationship,
-          eventLabel,
-          DateFormat('yyyy.MM.dd').format(record.transactionDate),
-        ].join(' · '),
-        style: _meta.copyWith(color: colors.onSurfaceVariant),
-      ),
-      direction: ExcludeSemantics(
-        child: Text(direction, style: _meta.copyWith(color: color)),
+        maxLines: personTimeline ? null : 1,
+        overflow: personTimeline ? null : TextOverflow.ellipsis,
       ),
       amount: AmountText(
         amount: record.amount,
         isExpense: record.isExpense,
-        fontSize: 18,
+        fontSize: LeeeoType.body,
       ),
-      memo: record.memo == null || record.memo!.isEmpty
+      meta: Text('$categoryLabel · $date', style: metaStyle),
+      memo: memo == null || memo.isEmpty
           ? null
           : Text(
-              record.memo!,
+              memo,
+              style: metaStyle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: _meta.copyWith(color: colors.onSurfaceVariant),
             ),
+      tableCategory: Text(
+        categoryLabel,
+        style: metaStyle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      tableDate: dateText,
+      directionText: directionText,
+      direction: ExcludeSemantics(child: directionText),
       details: details,
     );
   }
@@ -281,7 +190,7 @@ class RecordTile extends StatelessWidget {
               SelectableText(record.memo!),
             ],
             const SizedBox(height: 24),
-            if (compact && onDelete != null)
+            if (onDelete != null)
               TextButton(
                 key: ValueKey('delete-${record.id}'),
                 style: TextButton.styleFrom(
@@ -303,7 +212,6 @@ class RecordTile extends StatelessWidget {
     ),
   );
 
-  static const _iconSize = 44.0;
   static const _title = TextStyle(
     fontSize: LeeeoType.body,
     fontWeight: FontWeight.w600,
@@ -459,54 +367,6 @@ class RecordTile extends StatelessWidget {
       onTap: details,
       decorative: _record == null,
       child: content,
-    );
-  }
-
-  Widget _frame(
-    BuildContext context, {
-    required Widget leading,
-    required Widget title,
-    required Widget trailing,
-    required Widget meta,
-    required Widget direction,
-    required Widget amount,
-    Widget? duplicate,
-    Widget? memo,
-    VoidCallback? details,
-  }) {
-    final body = Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              leading,
-              const SizedBox(width: 12),
-              Expanded(child: title),
-              trailing,
-            ],
-          ),
-          const SizedBox(height: 12),
-          ?duplicate,
-          meta,
-          const SizedBox(height: 8),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 4,
-            children: [direction, amount],
-          ),
-          if (memo != null) ...[const SizedBox(height: 8), memo],
-        ],
-      ),
-    );
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: details == null
-          ? ExcludeSemantics(child: body)
-          : InkWell(onTap: details, child: body),
     );
   }
 }

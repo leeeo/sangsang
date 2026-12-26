@@ -95,7 +95,10 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
       index: 2,
       secondary: true,
       child: Scaffold(
-        appBar: AppBar(title: const Text('주고받은 내역')),
+        appBar: AppBar(
+          titleSpacing: AppFrame.isWide(context) ? AppFrame.pageInset : null,
+          title: const Text('주고받은 내역'),
+        ),
         body: SafeArea(
           child: PageBody(
             maxWidth: AppFrame.isWide(context) ? AppFrame.contentWidth : 720,
@@ -106,9 +109,9 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                 slivers: [
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
-                      20,
+                      AppFrame.pageInset,
                       LeeeoSpace.sm,
-                      20,
+                      AppFrame.pageInset,
                       0,
                     ),
                     sliver: SliverToBoxAdapter(

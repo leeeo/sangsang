@@ -354,7 +354,6 @@ class _HomeScreenState extends State<HomeScreen> {
                                 Navigator.pushNamed(context, '/invitation'),
                           ),
                         ),
-                        const SizedBox(height: 8),
                         const AndroidAppCard(),
                       ],
                     ],

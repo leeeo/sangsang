@@ -16,6 +16,7 @@ import 'package:sangbu_sangjo/providers/transaction_provider.dart';
 import 'package:sangbu_sangjo/screens/auth/profile_setup_screen.dart';
 import 'package:sangbu_sangjo/screens/home/home_screen.dart';
 import 'package:sangbu_sangjo/widgets/app_shell.dart';
+import 'package:sangbu_sangjo/widgets/ledger_group_row.dart';
 
 /// 실제 장부 저장소 자리에 끼우는 감시용 가짜. 불린 메서드를 모두 적는다.
 /// 홈이 읽는 네 가지만 답하고, 그 밖의 호출(쓰기·백업 등)은 실패한다.
@@ -141,10 +142,14 @@ Future<void> _pumpApp(
         ChangeNotifierProvider<ThemeModeController>.value(value: theme),
         Provider<LeeeoAppConfig>.value(value: buildAppInfo(version: null)),
         ChangeNotifierProvider(create: (_) => AuthProvider(store: store)),
-        ChangeNotifierProvider(create: (_) => TransactionProvider(store: store)),
+        ChangeNotifierProvider(
+          create: (_) => TransactionProvider(store: store),
+        ),
         ChangeNotifierProvider(create: (_) => CategoryProvider(store: store)),
         ChangeNotifierProvider(create: (_) => AnalyticsProvider(store: store)),
-        ChangeNotifierProvider(create: (_) => RelationshipProvider(store: store)),
+        ChangeNotifierProvider(
+          create: (_) => RelationshipProvider(store: store),
+        ),
       ],
       child: const SangbuSangjoApp(),
     ),
@@ -176,6 +181,13 @@ Future<void> _walkTour(WidgetTester tester) async {
   _expectPracticeOnly();
   expect(find.text('예시 A'), findsWidgets);
   expect(find.text('예시 B'), findsWidgets);
+  final group = tester.widgetList<LedgerGroupRow>(find.byType(LedgerGroupRow));
+  expect(group.map((row) => (row.first, row.last)), [
+    (true, false),
+    (false, false),
+    (false, false),
+    (false, true),
+  ]);
   await _tap(tester, _key('practice-filter-income'));
   expect(_key('practice-record-a-given'), findsNothing);
   expect(_key('practice-record-a-received'), findsOneWidget);

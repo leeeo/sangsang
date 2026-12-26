@@ -406,7 +406,7 @@ class _WebStorageNotice extends StatelessWidget {
       title: '이 브라우저의 기록',
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          padding: const EdgeInsets.all(LeeeoSpace.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -424,32 +424,27 @@ class _WebStorageNotice extends StatelessWidget {
                   padding: EdgeInsets.only(top: 8),
                   child: WordWrapText('시간이 날 때 JSON 백업을 만들어 두세요.'),
                 ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  if (guide != null)
-                    TextButton(
-                      onPressed: () => showDialog<void>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text('홈 화면에 추가하기'),
-                          content: Text(
-                            '$guide\n\n이 기능은 다시 열기 쉽게 해 줘요. 장부를 옮길 때는 JSON 백업을 써 주세요.',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              child: const Text('닫기'),
-                            ),
-                          ],
-                        ),
+              if (guide != null) ...[
+                const SizedBox(height: LeeeoSpace.sm),
+                TextButton(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('홈 화면에 추가하기'),
+                      content: Text(
+                        '$guide\n\n이 기능은 다시 열기 쉽게 해 줘요. 장부를 옮길 때는 JSON 백업을 써 주세요.',
                       ),
-                      child: const Text('홈 화면 설치 안내'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('닫기'),
+                        ),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+                  child: const Text('홈 화면 설치 안내'),
+                ),
+              ],
             ],
           ),
         ),

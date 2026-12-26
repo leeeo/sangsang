@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -55,7 +56,10 @@ class _AndroidAppCardState extends State<AndroidAppCard> {
       builder: (context, hidden, _) => hidden
           ? const SizedBox.shrink()
           : Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(
+                top: LeeeoSpace.sm,
+                bottom: LeeeoSpace.md,
+              ),
               child: Card(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),

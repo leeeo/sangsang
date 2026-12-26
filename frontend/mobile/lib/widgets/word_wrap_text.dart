@@ -21,15 +21,47 @@ class WordWrapText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final leading = leadingPhrase;
+    final label = leading == null ? text : '$leading $text';
+    final defaults = DefaultTextStyle.of(context);
+    final media = MediaQuery.maybeOf(context);
+    var effectiveStyle = style == null || style!.inherit
+        ? defaults.style.merge(style)
+        : style!;
+    if (media?.boldText ?? false) {
+      effectiveStyle = effectiveStyle.merge(
+        const TextStyle(fontWeight: FontWeight.bold),
+      );
+    }
+    const baseline = TextBaseline.alphabetic;
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: effectiveStyle),
+      textDirection: Directionality.of(context),
+      locale: Localizations.maybeLocaleOf(context),
+      textScaler: media?.textScaler ?? TextScaler.noScaling,
+      textHeightBehavior:
+          defaults.textHeightBehavior ??
+          DefaultTextHeightBehavior.maybeOf(context),
+    )..layout();
+    // Individual words may use different fallback fonts. Measure them as one
+    // line to get a common ascent without changing the wrap opportunities.
+    final ascent = painter.computeDistanceToActualBaseline(baseline);
+    painter.dispose();
+
+    Widget word(String value) => Baseline(
+      baseline: ascent,
+      baselineType: baseline,
+      child: Text(value, style: style),
+    );
+
     return Semantics(
-      label: leading == null ? text : '$leading $text',
+      label: label,
       header: header,
       excludeSemantics: true,
       child: Wrap(
         spacing: spacing,
         children: [
-          if (leading != null) Text(leading, style: style),
-          for (final word in text.split(' ')) Text(word, style: style),
+          if (leading != null) word(leading),
+          for (final value in text.split(' ')) word(value),
         ],
       ),
     );

@@ -35,7 +35,6 @@ import 'package:sangbu_sangjo/screens/transactions/transaction_list_screen.dart'
 import 'package:sangbu_sangjo/widgets/app_shell.dart';
 import 'package:sangbu_sangjo/widgets/ledger_group_row.dart';
 import 'package:sangbu_sangjo/widgets/record_direction_chip.dart';
-import 'package:sangbu_sangjo/widgets/record_tile.dart';
 
 final _fixtureDate = DateTime(2026, 10, 14);
 final _reviewDate = DateTime(2026, 12, 26);
@@ -1032,13 +1031,13 @@ void main() {
     Finder row(String id) => find.byKey(ValueKey('person-history-$id'));
     final first = row('review-0');
     final last = row('review-9');
-    final record = tester.widget<RecordTile>(first);
-    expect(
-      record.compact && record.firstInGroup && !record.lastInGroup,
-      isTrue,
-    );
+    Finder groupRow(Finder record) =>
+        find.descendant(of: record, matching: find.byType(LedgerGroupRow));
+    final firstRow = tester.widget<LedgerGroupRow>(groupRow(first));
+    expect((firstRow.first, firstRow.last), (true, false));
     await tester.scrollUntilVisible(last, 120);
-    expect(tester.widget<RecordTile>(last).lastInGroup, isTrue);
+    final lastRow = tester.widget<LedgerGroupRow>(groupRow(last));
+    expect((lastRow.first, lastRow.last), (false, true));
     await tester.ensureVisible(first);
     expect(
       find.descendant(of: first, matching: find.byType(LedgerGroupRow)),

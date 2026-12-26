@@ -184,12 +184,21 @@ class _PracticeLedgerScreenState extends State<PracticeLedgerScreen> {
     const SizedBox(height: 12),
   ];
 
-  Widget _tile(Transaction record, {VoidCallback? onOpenPerson}) => RecordTile(
-    key: ValueKey('practice-record-${record.id}'),
-    record: record,
-    showEvent: true,
-    onOpenPerson: onOpenPerson,
-  );
+  List<Widget> _recordRows(
+    List<Transaction> records, {
+    bool openPerson = false,
+  }) => [
+    for (final (index, record) in records.indexed)
+      RecordTile.compact(
+        key: ValueKey('practice-record-${record.id}'),
+        record: record,
+        firstInGroup: index == 0,
+        lastInGroup: index == records.length - 1,
+        onOpenPerson: openPerson
+            ? () => _showPerson(record.counterpartyName)
+            : null,
+      ),
+  ];
 
   List<Widget> _directions(ThemeData theme) => [
     ..._intro(theme, '받은 마음 / 보낸 마음', '기록을 누르면 그 사람의 기록이 펼쳐져요.'),
@@ -211,9 +220,10 @@ class _PracticeLedgerScreenState extends State<PracticeLedgerScreen> {
       ],
     ),
     const SizedBox(height: 12),
-    for (final record in PracticeLedger.records)
-      if (_type == 'all' || record.type == _type)
-        _tile(record, onOpenPerson: () => _showPerson(record.counterpartyName)),
+    ..._recordRows([
+      for (final record in PracticeLedger.records)
+        if (_type == 'all' || record.type == _type) record,
+    ], openPerson: true),
   ];
 
   List<Widget> _persons(ThemeData theme) => [
@@ -252,8 +262,10 @@ class _PracticeLedgerScreenState extends State<PracticeLedgerScreen> {
           ),
         ),
       ),
-      if (_openPerson == person.name)
-        for (final record in person.records) _tile(record),
+      if (_openPerson == person.name) ...[
+        ..._recordRows(person.records),
+        const SizedBox(height: 12),
+      ],
     ],
   ];
 
@@ -288,11 +300,9 @@ class _PracticeLedgerScreenState extends State<PracticeLedgerScreen> {
                     style: theme.textTheme.titleSmall,
                   ),
                   const SizedBox(height: 8),
-                  for (final record in PracticeLedger.recordsIn(
-                    summary.month,
-                    _openTotal!.type,
-                  ))
-                    _tile(record),
+                  ..._recordRows(
+                    PracticeLedger.recordsIn(summary.month, _openTotal!.type),
+                  ),
                 ],
               ),
           ],

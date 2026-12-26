@@ -14,8 +14,8 @@ import 'package:sangbu_sangjo/screens/relationships/person_history_widgets.dart'
 import 'package:sangbu_sangjo/screens/relationships/relationship_list_screen.dart';
 import 'package:sangbu_sangjo/widgets/amount_text.dart';
 import 'package:sangbu_sangjo/widgets/app_shell.dart';
+import 'package:sangbu_sangjo/widgets/ledger_group_row.dart';
 import 'package:sangbu_sangjo/widgets/month_total.dart';
-import 'package:sangbu_sangjo/widgets/record_tile.dart';
 import 'package:sangbu_sangjo/widgets/word_wrap_text.dart';
 
 import 'person_history_test.dart' show person, record;
@@ -303,7 +303,7 @@ void main() {
           ),
         );
         expect(tester.widget<Text>(preview).overflow, TextOverflow.ellipsis);
-        expect(tester.widget<RecordTile>(newest).compact, isTrue);
+        expect(inside(newest, find.byType(LedgerGroupRow)), findsOneWidget);
         await tester.tap(newest);
         await tester.pumpAndSettle();
         expect(
@@ -326,7 +326,7 @@ void main() {
           tester.getTopLeft(key('person-history-received')).dy,
           lessThan(tester.getTopLeft(key('person-history-sent')).dy),
         );
-        expect(tester.widget<RecordTile>(older).compact, isTrue);
+        expect(inside(older, find.byType(LedgerGroupRow)), findsOneWidget);
         await tester.tap(older);
         await tester.pumpAndSettle();
         expect(find.widgetWithText(SelectableText, sent.memo!), findsOneWidget);
