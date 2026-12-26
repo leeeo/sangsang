@@ -14,6 +14,7 @@ import 'ledger_group_row.dart';
 class RecordTile extends StatelessWidget {
   final Transaction? _record;
   final VoidCallback? onDelete;
+  final VoidCallback? onEdit;
   final int? sameNameNumber;
   final bool shortDate;
   final bool firstInGroup;
@@ -27,6 +28,7 @@ class RecordTile extends StatelessWidget {
     super.key,
     required Transaction record,
     this.onDelete,
+    this.onEdit,
     this.sameNameNumber,
     this.showEvent = false,
     this.personTimeline = false,
@@ -43,6 +45,7 @@ class RecordTile extends StatelessWidget {
     required this.lastInGroup,
   }) : _record = null,
        onDelete = null,
+       onEdit = null,
        sameNameNumber = null,
        showEvent = false,
        personTimeline = false,
@@ -110,12 +113,7 @@ class RecordTile extends StatelessWidget {
     final directionText = Text(direction, style: _meta.copyWith(color: color));
     return _compactFrame(
       context,
-      title: Text(
-        title,
-        style: _title,
-        maxLines: personTimeline ? null : 1,
-        overflow: personTimeline ? null : TextOverflow.ellipsis,
-      ),
+      title: Text(title, style: _title),
       amount: AmountText(
         amount: record.amount,
         isExpense: record.isExpense,
@@ -190,6 +188,24 @@ class RecordTile extends StatelessWidget {
               SelectableText(record.memo!),
             ],
             const SizedBox(height: 24),
+            if (onEdit != null) ...[
+              FilledButton(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  onEdit!();
+                },
+                child: const Text('기록 수정'),
+              ),
+              const SizedBox(height: LeeeoSpace.sm),
+              OutlinedButton(
+                onPressed: () => Navigator.pop(sheetContext),
+                child: const Text('닫기'),
+              ),
+            ] else
+              FilledButton(
+                onPressed: () => Navigator.pop(sheetContext),
+                child: const Text('닫기'),
+              ),
             if (onDelete != null)
               TextButton(
                 key: ValueKey('delete-${record.id}'),
@@ -202,10 +218,6 @@ class RecordTile extends StatelessWidget {
                 },
                 child: const Text('삭제'),
               ),
-            FilledButton(
-              onPressed: () => Navigator.pop(sheetContext),
-              child: const Text('닫기'),
-            ),
           ],
         ),
       ),
@@ -317,9 +329,17 @@ class RecordTile extends StatelessWidget {
           const table = LedgerColumns.records;
           final widths = table.widths(context, bounds.maxWidth);
           if (widths != null) {
+            final tableTitle = title is Text
+                ? Text(
+                    title.data!,
+                    style: title.style,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  )
+                : title;
             return Center(
               child: table.row(widths, [
-                title,
+                tableTitle,
                 tableCategory,
                 tableDate,
                 direction,
@@ -331,10 +351,23 @@ class RecordTile extends StatelessWidget {
             0.0,
             double.infinity,
           );
-          if (amount is AmountText && !amount.fitsWidth(context, amountWidth)) {
+          final narrowTitle = title is Text
+              ? Text(
+                  title.data!,
+                  style: title.style,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                )
+              : title;
+          final largeText =
+              MediaQuery.textScalerOf(context).scale(LeeeoType.body) >
+              LeeeoType.body;
+          if (largeText ||
+              (amount is AmountText &&
+                  !amount.fitsWidth(context, amountWidth))) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [title, meta, totalsBelow()],
+              children: [narrowTitle, meta, totalsBelow()],
             );
           }
           return Column(
@@ -343,7 +376,7 @@ class RecordTile extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: title),
+                  Expanded(child: narrowTitle),
                   const SizedBox(width: gap),
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: amountWidth),

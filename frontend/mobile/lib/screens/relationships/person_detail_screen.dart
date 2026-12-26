@@ -252,6 +252,8 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                           return RecordTile.compact(
                             key: ValueKey('person-history-${record.id}'),
                             record: record,
+                            onEdit: () =>
+                                TransactionFormScreen.edit(context, record, _refresh),
                             personTimeline: true,
                             firstInGroup: index == 0,
                             lastInGroup: index == _person.records.length - 1,

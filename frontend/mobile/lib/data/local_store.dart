@@ -256,15 +256,49 @@ class LocalStore {
     };
     await db.transaction((txn) async {
       await txn.insert('transactions', row);
-      // 백엔드와 동일: 상대방이 있으면 관계를 자동 생성 (집계는 조회 시 계산)
-      if (cp != null) {
-        await txn.rawInsert(
-          'INSERT OR IGNORE INTO relationships (id, counterparty_name, created_at) VALUES (?, ?, ?)',
-          [_newId(), cp, _nowIso()],
-        );
-      }
+      await _ensureTransactionPerson(txn, cp);
     });
     return _transactionJson(row);
+  }
+
+  Future<void> updateTransaction(
+    String id, {
+    required String categoryId,
+    required double amount,
+    required String type,
+    required String transactionDate,
+    String? counterpartyName,
+    String? memo,
+    String? eventType,
+  }) async {
+    final db = await _database;
+    final name = _emptyToNull(counterpartyName);
+    await db.transaction((txn) async {
+      final updated = await txn.update(
+        'transactions',
+        {
+          'category_id': categoryId,
+          'amount': amount,
+          'type': type,
+          'transaction_date': transactionDate,
+          'counterparty_name': name,
+          'memo': _emptyToNull(memo),
+          'event_type': _emptyToNull(eventType),
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+      if (updated != 1) throw StateError('Record no longer exists');
+      await _ensureTransactionPerson(txn, name);
+    });
+  }
+
+  Future<void> _ensureTransactionPerson(DatabaseExecutor txn, String? name) async {
+    if (name == null) return;
+    await txn.rawInsert(
+      'INSERT OR IGNORE INTO relationships (id, counterparty_name, created_at) VALUES (?, ?, ?)',
+      [_newId(), name, _nowIso()],
+    );
   }
 
   Future<void> deleteTransaction(String id) async {

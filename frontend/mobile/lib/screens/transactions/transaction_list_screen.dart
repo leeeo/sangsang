@@ -456,6 +456,8 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                                     ),
                                   ),
                             sameNameNumber: result?.sameNameNumbers[record.id],
+                            onEdit: () =>
+                                TransactionFormScreen.edit(context, record, _reload),
                             onDelete: month != null || _deletingId == record.id
                                 ? null
                                 : () => _delete(record),

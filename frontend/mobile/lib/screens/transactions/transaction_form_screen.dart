@@ -9,15 +9,42 @@ import '../../widgets/form_exit_guard.dart';
 import '../../widgets/delayed_spinner.dart';
 import '../../widgets/record_direction_chip.dart';
 
+typedef _FormValues = (
+  String,
+  String,
+  String,
+  bool,
+  String,
+  String?,
+  String?,
+  int,
+  int,
+  int,
+);
+
 class TransactionFormScreen extends StatefulWidget {
   final String? initialCounterpartyName;
   final String initialType;
+  final Transaction? record;
 
   const TransactionFormScreen({
     super.key,
     this.initialCounterpartyName,
     this.initialType = 'expense',
+    this.record,
   }) : assert(initialType == 'expense' || initialType == 'income');
+
+  static Future<void> edit(
+    BuildContext context,
+    Transaction record,
+    Future<void> Function() onSaved,
+  ) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => TransactionFormScreen(record: record)),
+    );
+    if (saved == true && context.mounted) await onSaved();
+  }
 
   @override
   State<TransactionFormScreen> createState() => _TransactionFormScreenState();
@@ -39,25 +66,41 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   bool _isSubmitting = false;
   bool _saved = false;
 
-  bool get _hasChanges =>
-      !_saved &&
-      (_amountCtrl.text.isNotEmpty ||
-          _memoCtrl.text.isNotEmpty ||
-          _counterpartyCtrl.text != (widget.initialCounterpartyName ?? '') ||
-          _nameUnknown ||
-          _type != widget.initialType ||
-          _categoryId != null ||
-          _eventType != null ||
-          !DateUtils.isSameDay(_date, _initialDate));
+  late final _FormValues _initialValues;
+  bool get _hasChanges => !_saved && _values != _initialValues;
+  bool get _editing => widget.record != null;
+
+  _FormValues get _values => (
+    _amountCtrl.text,
+    _memoCtrl.text,
+    _counterpartyCtrl.text,
+    _nameUnknown,
+    _type,
+    _categoryId,
+    _eventType,
+    _date.year,
+    _date.month,
+    _date.day,
+  );
 
   static const _eventTypes = transactionEvents;
 
   @override
   void initState() {
     super.initState();
-    _type = widget.initialType;
-    _date = _initialDate;
-    _counterpartyCtrl.text = widget.initialCounterpartyName ?? '';
+    final record = widget.record;
+    _type = record?.type ?? widget.initialType;
+    _date = record?.transactionDate ?? _initialDate;
+    _counterpartyCtrl.text =
+        record?.counterpartyName ?? widget.initialCounterpartyName ?? '';
+    _nameUnknown = record != null && _counterpartyCtrl.text.trim().isEmpty;
+    _categoryId = record?.categoryId;
+    _eventType = record?.eventType == '' ? null : record?.eventType;
+    _memoCtrl.text = record?.memo ?? '';
+    if (record != null) {
+      _amountCtrl.text = NumberFormat('#,###.##').format(record.amount);
+    }
+    _initialValues = _values;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadCategories();
     });
@@ -81,11 +124,13 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   }
 
   Future<void> _pickDate() async {
+    final first = DateTime(2020);
+    final last = DateTime(2100, 12, 31);
     final picked = await showDatePicker(
       context: context,
       initialDate: _date,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
+      firstDate: _date.isBefore(first) ? _date : first,
+      lastDate: _date.isAfter(last) ? _date : last,
       locale: const Locale('ko', 'KR'),
     );
     if (mounted && picked != null) setState(() => _date = picked);
@@ -100,6 +145,9 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
 
   String? _validateAmount(String? value) {
     final text = value?.trim() ?? '';
+    // A legacy fractional amount can stay as-is when editing other fields.
+    final original = widget.record;
+    if (original != null && text == _initialValues.$1) return null;
     if (text.isEmpty) return '금액을 입력해 주세요.';
     if (!RegExp(r'^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$').hasMatch(text)) {
       return '원 단위 숫자로 입력해 주세요.';
@@ -116,8 +164,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     if (_validateAmount(_amountCtrl.text) != null) {
       return '원 단위로 입력하거나 아래 금액을 선택하세요.';
     }
-    final amount = int.parse(_amountCtrl.text.trim().replaceAll(',', ''));
-    final won = NumberFormat('#,###').format(amount);
+    final amount = double.parse(_amountCtrl.text.trim().replaceAll(',', ''));
+    final won = NumberFormat('#,###.##').format(amount);
     return amount % 10000 == 0
         ? '${NumberFormat('#,###').format(amount ~/ 10000)}만 원 · $won원'
         : '$won원';
@@ -137,15 +185,35 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     });
     var saved = false;
     try {
-      saved = await context.read<TransactionProvider>().createTransaction(
-        categoryId: _categoryId!,
-        amount: double.parse(_amountCtrl.text.trim().replaceAll(',', '')),
-        type: _type,
-        transactionDate: DateFormat('yyyy-MM-dd').format(_date),
-        counterpartyName: _counterpartyCtrl.text.trim(),
-        memo: _memoCtrl.text.trim(),
-        eventType: _eventType,
-      );
+      final provider = context.read<TransactionProvider>();
+      final record = widget.record;
+      final amount =
+          record != null && _amountCtrl.text.trim() == _initialValues.$1
+          ? record.amount
+          : double.parse(_amountCtrl.text.trim().replaceAll(',', ''));
+      final date = DateFormat('yyyy-MM-dd').format(_date);
+      final name = _counterpartyCtrl.text.trim();
+      final memo = _memoCtrl.text.trim();
+      saved = record == null
+          ? await provider.createTransaction(
+              categoryId: _categoryId!,
+              amount: amount,
+              type: _type,
+              transactionDate: date,
+              counterpartyName: name,
+              memo: memo,
+              eventType: _eventType,
+            )
+          : await provider.updateTransaction(
+              record.id,
+              categoryId: _categoryId!,
+              amount: amount,
+              type: _type,
+              transactionDate: date,
+              counterpartyName: name,
+              memo: memo,
+              eventType: _eventType,
+            );
     } catch (_) {
       saved = false;
     }
@@ -162,7 +230,9 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context, true);
-      messenger.showSnackBar(const SnackBar(content: Text('마음을 기록했어요.')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(_editing ? '기록을 수정했어요.' : '마음을 기록했어요.')),
+      );
     }
   }
 
@@ -177,7 +247,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       hasChanges: _hasChanges,
       saving: _isSubmitting,
       child: Scaffold(
-        appBar: AppBar(title: const Text('경조사비 기록')),
+        appBar: AppBar(title: Text(_editing ? '기록 수정' : '경조사비 기록')),
         body: Column(
           children: [
             Expanded(
@@ -197,7 +267,10 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                             spacing: 12,
                             runSpacing: 8,
                             children: [
-                              for (final direction in const ['expense', 'income'])
+                              for (final direction in const [
+                                'expense',
+                                'income',
+                              ])
                                 RecordDirectionChip(
                                   key: ValueKey('record-direction-$direction'),
                                   type: direction,
@@ -205,8 +278,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                                   onSelected: _isSubmitting
                                       ? null
                                       : (selected) {
-                                          if (selected &&
-                                              direction != _type) {
+                                          if (selected && direction != _type) {
                                             setState(() {
                                               _type = direction;
                                               _categoryId = null;
@@ -340,6 +412,18 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                                       ),
                                     ),
                                   )
+                                  .followedBy([
+                                    if (_categoryId != null &&
+                                        !categories.any(
+                                          (c) => c.id == _categoryId,
+                                        ))
+                                      DropdownMenuItem(
+                                        value: _categoryId,
+                                        child: Text(
+                                          provider.nameById(_categoryId!),
+                                        ),
+                                      ),
+                                  ])
                                   .toList(),
                               onChanged: _isSubmitting || provider.isLoading
                                   ? null
@@ -394,6 +478,14 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                                     child: Text(event.value),
                                   ),
                                 )
+                                .followedBy([
+                                  if (_eventType != null &&
+                                      !_eventTypes.containsKey(_eventType))
+                                    DropdownMenuItem(
+                                      value: _eventType,
+                                      child: Text(_eventType!),
+                                    ),
+                                ])
                                 .toList(),
                             onChanged: _isSubmitting
                                 ? null
@@ -455,6 +547,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                         label: Text(
                           _isSubmitting
                               ? '저장하는 중'
+                              : _editing
+                              ? '수정 내용 저장'
                               : _type == 'expense'
                               ? '보낸 경조사비 저장'
                               : '받은 경조사비 저장',

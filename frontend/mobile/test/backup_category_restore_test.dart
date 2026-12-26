@@ -86,10 +86,99 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('덮어쓰고 가져오기'));
+    expect(find.text('새로 추가: 2건'), findsOneWidget);
+    expect(find.text('같은 ID 덮어쓰기: 0건'), findsOneWidget);
+    expect(find.text('현재 프로필: 가상 장부'), findsOneWidget);
+    expect(find.text('파일 프로필: 없음'), findsOneWidget);
+    expect(find.bySemanticsLabel('파일에 없는 기존 기록은 그대로 남아요.'), findsOneWidget);
+    await tester.tap(find.text('2건 추가하기'));
     await tester.pumpAndSettle();
     expect(arrived.value, ['조의금', '돌잔치']);
     expect(find.text('조의금 · 돌잔치'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  for (final (sameId, rename) in [
+    (true, false),
+    (false, true),
+    (false, false),
+  ]) {
+    testWidgets(
+      'restore warning follows same ID=$sameId and renamed profile=$rename',
+      (tester) async {
+        sqfliteFfiInit();
+        final factory = databaseFactoryOrNull;
+        final path = LocalStore.overridePathForTest;
+        databaseFactory = databaseFactoryFfiNoIsolate;
+        LocalStore.overridePathForTest = inMemoryDatabasePath;
+        final store = LocalStore.instance;
+        addTearDown(() async {
+          await store.resetForTest();
+          LocalStore.overridePathForTest = path;
+          databaseFactoryOrNull = factory;
+        });
+        const date = '2026-12-26';
+        final original = (await tester.runAsync(() async {
+          await store.createProfile('현재 가상 장부');
+          return store.createTransaction(
+            categoryId: 'sys-01',
+            type: 'expense',
+            amount: 10000,
+            transactionDate: date,
+          );
+        }))!;
+        final fixture = BackupFormat.encode({
+          'app': 'sangbu-sangjo',
+          'schema': 1,
+          'profile': [
+            {
+              'id': 'local-user',
+              'name': rename ? '파일 가상 장부' : '현재 가상 장부',
+              'created_at': date,
+            },
+          ],
+          'relationships': [],
+          'categories': [],
+          'transactions': [
+            if (sameId)
+              {
+                'id': original['id'],
+                'category_id': 'sys-01',
+                'type': 'expense',
+                'amount': 20000,
+                'transaction_date': date,
+                'created_at': date,
+              },
+          ],
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BackupScreen(sharedBackup: fixture, store: store),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('새로 추가: 0건'), findsOneWidget);
+        expect(find.text('같은 ID 덮어쓰기: ${sameId ? 1 : 0}건'), findsOneWidget);
+        expect(
+          find.text('파일 프로필: ${rename ? '파일 가상 장부' : '현재 가상 장부'}'),
+          findsOneWidget,
+        );
+        final warning = sameId || rename;
+        expect(find.text(warning ? '덮어쓰고 가져오기' : '0건 추가하기'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('프로필 이름이 파일에 있는 이름으로 바뀌어요.'),
+          rename ? findsOneWidget : findsNothing,
+        );
+        await tester.tap(find.text('취소'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        await tester.runAsync(() async {
+          expect((await store.getProfile())!['username'], '현재 가상 장부');
+          final rows = await store.listTransactions();
+          expect(rows['total'], 1);
+          expect((rows['items'] as List).single, original);
+        });
+      },
+    );
+  }
 }

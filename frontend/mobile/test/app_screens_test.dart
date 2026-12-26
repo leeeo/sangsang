@@ -1406,6 +1406,86 @@ void main() {
       await capture(tester, key, 'review-home-390-large-amount');
     },
   );
+
+  testWidgets('record details open a prefilled edit form and cancel safely', (
+    tester,
+  ) async {
+    await mount(tester, const TransactionListScreen());
+    await tester.tap(find.byKey(const ValueKey('sent')));
+    await tester.pumpAndSettle();
+    final edit = find.widgetWithText(FilledButton, '기록 수정');
+    expect(edit, findsOneWidget);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    final person = find.byKey(const ValueKey('record-person'));
+    final amount = find.byKey(const ValueKey('record-amount'));
+    expect(tester.widget<TextFormField>(person).controller!.text, '김서연');
+    expect(tester.widget<TextFormField>(amount).controller!.text, '100,000');
+    expect(find.text('수정 내용 저장'), findsOneWidget);
+    await tester.enterText(amount, '123');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('discard-leave')));
+    await tester.pumpAndSettle();
+    expect(find.text('100,000원'), findsWidgets);
+    expect(find.text('123원'), findsNothing);
+  });
+
+  testWidgets('home title stays visible at 320 with enlarged text', (
+    tester,
+  ) async {
+    await mount(tester, const HomeScreen(), width: 320, scale: 1.5);
+    final title = tester.renderObject<RenderParagraph>(find.text('상부상조'));
+    expect(title.didExceedMaxLines, isFalse);
+    final recent = find.byKey(const ValueKey('home-recent-heading'));
+    final word = find.descendant(of: recent, matching: find.text('주고받은'));
+    final boxes = tester.renderObject<RenderParagraph>(word)
+        .getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 4));
+    expect(boxes.map((box) => box.top).toSet(), hasLength(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final width in [320.0, 390.0, 1024.0, 1440.0]) {
+    for (final dark in [false, true]) {
+      testWidgets('large text gives record names the full row at $width/$dark', (
+        tester,
+      ) async {
+        final records = _Records();
+        records.values
+          ..clear()
+          ..addAll([
+            for (var i = 0; i < 10; i++)
+              Transaction(
+                id: 'name-$i',
+                userId: 'qa',
+                categoryId: 'sys-01',
+                amount: i == 0 ? 123456789012 : 50000,
+                type: 'expense',
+                transactionDate: _fixtureDate,
+                createdAt: _fixtureDate,
+                counterpartyName: '예시사람0$i',
+              ),
+          ]);
+        await mount(tester, const TransactionListScreen(),
+          width: width, dark: dark, scale: 1.5, records: records);
+        final scrollable = find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        ).first;
+        for (var i = 0; i < 10; i++) {
+          final name = find.text('예시사람0$i');
+          await tester.scrollUntilVisible(name, 90, scrollable: scrollable);
+          final paragraph = tester.renderObject<RenderParagraph>(name);
+          expect(paragraph.didExceedMaxLines, isFalse);
+          expect(tester.widget<Text>(name).maxLines, 2);
+        }
+        expect(find.text('방향'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }
 
 Finder finderForMonth(String direction) =>

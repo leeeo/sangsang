@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Transaction;
 
 import 'package:sangbu_sangjo/data/local_store.dart';
+import 'package:sangbu_sangjo/data/backup_format.dart';
+import 'package:sangbu_sangjo/data/backup_qr.dart';
 import 'package:sangbu_sangjo/data/ledger_import.dart';
 import 'package:sangbu_sangjo/models/analytics.dart';
 import 'package:sangbu_sangjo/models/category.dart';
@@ -82,6 +84,80 @@ void main() {
   });
 
   group('거래', () {
+    test('edits all fields in place, survives backup and keeps overwrite semantics', () async {
+      final current = await store.createTransaction(
+        categoryId: 'sys-01', amount: 100000, type: 'expense',
+        transactionDate: '2026-11-01', counterpartyName: '예시 원본',
+        memo: '원본 메모', eventType: 'wedding',
+      );
+      for (var i = 0; i < 29; i++) {
+        await store.createTransaction(
+          categoryId: 'sys-01', amount: 30000, type: 'expense',
+          transactionDate: '2026-11-01', counterpartyName: '예시 $i',
+        );
+      }
+      final old = await store.exportBackup();
+      final id = current['id'] as String;
+      final updates = <Map<String, Object?>>[
+        {'amount': 125000.0},
+        {'transaction_date': '2026-12-01'},
+        {'counterparty_name': '예시 수정'},
+        {'type': 'income', 'category_id': 'sys-15'},
+        {'category_id': 'sys-10'},
+        {'memo': '수정 메모'},
+        {'event_type': 'birthday'},
+      ];
+      var fields = current;
+      for (final update in updates) {
+        fields = {...fields, ...update};
+        await store.updateTransaction(
+          id,
+          categoryId: fields['category_id'] as String,
+          amount: fields['amount'] as double,
+          type: fields['type'] as String,
+          transactionDate: fields['transaction_date'] as String,
+          counterpartyName: fields['counterparty_name'] as String?,
+          memo: fields['memo'] as String?,
+          eventType: fields['event_type'] as String?,
+        );
+        final listed = await store.listTransactions(limit: -1);
+        expect(listed['total'], 30);
+        expect((listed['items'] as List).singleWhere((r) => r['id'] == id), fields);
+      }
+      final moved = Relationship.fromJson((await store.listRelationships())
+          .singleWhere((r) => r['counterparty_name'] == '예시 수정'));
+      expect(moved.totalReceived, 125000);
+      expect(moved.balance, -125000);
+      final december = AnalyticsSummary.fromJson(await store.summary(
+        year: 2026, month: 12,
+      ));
+      expect(december.income, 125000);
+      expect(december.balance, 125000);
+      final csv = await store.exportTransactionsCsv();
+      expect(csv, contains('예시 수정'));
+      expect(csv, contains('birthday,수정 메모'));
+      final backup = jsonDecode(jsonEncode(await store.exportBackup()))
+          as Map<String, dynamic>;
+      final qr = BackupQrReceiver();
+      Uint8List? transferred;
+      for (final frame in BackupQr.encode(BackupFormat.encode(backup))) {
+        transferred = qr.accept(frame);
+      }
+      expect(BackupFormat.decode(transferred!), backup);
+      await store.resetForTest();
+      await store.importBackup(backup);
+      Future<Map<String, dynamic>> readEdited() async {
+        final listed = await store.listTransactions(limit: -1);
+        expect(listed['total'], 30);
+        return (listed['items'] as List).singleWhere((r) => r['id'] == id)
+            as Map<String, dynamic>;
+      }
+      expect(await readEdited(), fields);
+      expect(await store.previewBackup(old), (added: 0, overwritten: 30));
+      await store.importBackup(old);
+      expect(await readEdited(), current);
+    });
+
     test('생성 → 목록/총계, Transaction 모델 파싱, 빈 문자열은 null 처리', () async {
       await store.createTransaction(
         categoryId: 'sys-01',

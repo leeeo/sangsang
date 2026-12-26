@@ -208,27 +208,52 @@ class _BackupScreenState extends State<BackupScreen> {
   Future<void> _restoreBackup(Uint8List bytes) async {
     final data = BackupFormat.decode(bytes);
     final preview = await _store.previewBackup(data);
+    final currentProfile = (await _store.getProfile())?['username'] as String?;
+    final fileProfiles = data['profile'] as List;
+    final fileProfile = (fileProfiles.firstOrNull as Map?)?['name'] as String?;
+    final changesProfile = fileProfile != null && fileProfile != currentProfile;
+    final overwrites = preview.overwritten > 0 || changesProfile;
     if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('백업 복원'),
-        content: Text(
-          '새 기록 ${preview.added}건을 추가하고, 같은 기록 ${preview.overwritten}건을 덮어써요.\n'
-          '백업에 있는 프로필도 바뀔 수 있어요. 계속할까요?',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('새로 추가: ${preview.added}건'),
+            Text('같은 ID 덮어쓰기: ${preview.overwritten}건'),
+            const SizedBox(height: LeeeoSpace.sm),
+            const WordWrapText('파일에 없는 기존 기록은 그대로 남아요.'),
+            const SizedBox(height: LeeeoSpace.sm),
+            Text('현재 프로필: ${currentProfile ?? '없음'}'),
+            Text('파일 프로필: ${fileProfile ?? '없음'}'),
+            if (changesProfile)
+              const WordWrapText('프로필 이름이 파일에 있는 이름으로 바뀌어요.')
+            else
+              const Text('프로필 이름은 그대로예요.'),
+            if (preview.overwritten > 0) ...[
+              const SizedBox(height: LeeeoSpace.sm),
+              const WordWrapText('같은 ID의 기록은 파일 내용으로 바뀌어요.'),
+            ],
+          ],
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('취소'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('덮어쓰고 가져오기'),
+            style: overwrites
+                ? FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.error,
+                    foregroundColor: Theme.of(context).colorScheme.onError,
+                  )
+                : null,
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(overwrites ? '덮어쓰고 가져오기' : '${preview.added}건 추가하기'),
           ),
         ],
       ),

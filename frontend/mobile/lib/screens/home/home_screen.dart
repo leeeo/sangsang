@@ -21,6 +21,7 @@ import '../../widgets/word_wrap_text.dart';
 import '../../widgets/month_total.dart';
 import '../../widgets/in_app_browser_notice.dart';
 import '../reminders/reminder_screen.dart';
+import '../transactions/transaction_form_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -113,6 +114,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final headingStyle = theme.textTheme.titleMedium?.copyWith(
       fontWeight: FontWeight.w700,
     );
+    final scale = MediaQuery.textScalerOf(context);
+    // Preserve the app name before spending toolbar space on a settings label.
+    final roomForSettingsLabel =
+        MediaQuery.sizeOf(context).width >= 260 + scale.scale(72);
     return AppFrame(
       index: 0,
       child: Scaffold(
@@ -164,7 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   }
                 },
               ),
-            if (!AppFrame.isWide(context) && kIsWeb)
+            if (!AppFrame.isWide(context) && kIsWeb && roomForSettingsLabel)
               TextButton.icon(
                 key: const ValueKey('home-settings'),
                 icon: const Icon(Icons.settings_outlined),
@@ -259,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           Expanded(
                             child: Semantics(
                               header: true,
-                              child: Text('최근 주고받은 마음', style: headingStyle),
+                              child: WordWrapText('최근 주고받은 마음', style: headingStyle),
                             ),
                           ),
                           TextButton(
@@ -305,6 +310,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         return RecordTile.compact(
                           key: ValueKey('home-record-${record.id}'),
                           record: record,
+                          onEdit: () => TransactionFormScreen.edit(
+                            context, record, _refresh,
+                          ),
                           firstInGroup: index == 0,
                           lastInGroup: index == records.items.length - 1,
                         );

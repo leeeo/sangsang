@@ -94,13 +94,7 @@ class _SideNavigation extends StatelessWidget {
           selectedColor: colors.onPrimaryContainer,
           focusColor: colors.primary.withAlpha(64),
           leading: destination.buildIcon(selected),
-          title: Text(
-            destination.label,
-            style: TextStyle(
-              fontWeight: selected ? FontWeight.w700 : null,
-              decoration: selected ? TextDecoration.underline : null,
-            ),
-          ),
+          title: _NavigationLabel(label: destination.label, selected: selected),
           onTap: () {
             if (main == null) {
               if (selected) return;
@@ -179,6 +173,42 @@ class _SideNavigation extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _NavigationLabel extends StatelessWidget {
+  const _NavigationLabel({required this.label, required this.selected});
+
+  final String label;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontWeight: selected ? FontWeight.w700 : null,
+      decoration: selected ? TextDecoration.underline : null,
+    );
+    if (!label.contains(' ')) return Text(label, style: style);
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final wraps = painter.width > bounds.maxWidth;
+        painter.dispose();
+        return Text(
+          wraps ? label.replaceAll(' ', '\n') : label,
+          style: style,
+          semanticsLabel: label,
+        );
+      },
     );
   }
 }

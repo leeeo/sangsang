@@ -52,7 +52,13 @@ enum LedgerColumns {
       ],
     ];
     final fixed = columns.fold<double>(0, (sum, column) => sum + column);
-    return available - fixed - inset * columns.length >= LeeeoSpace.touch
+    // Keep at least eight name-size ems for identity after reserving amounts.
+    // The same check drives the header and all rows.
+    final nameSize = MediaQuery.textScalerOf(context).scale(LeeeoType.body);
+    final nameWidth = nameSize <= LeeeoType.body
+        ? LeeeoSpace.touch
+        : 8 * nameSize;
+    return available - fixed - inset * columns.length >= nameWidth
         ? columns
         : null;
   }

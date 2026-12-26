@@ -72,6 +72,7 @@ Future<void> _mount(
   _Records records, {
   double width = 390,
   bool dark = false,
+  double scale = 1.3,
   Widget home = const RelationshipListScreen(),
 }) async {
   tester.view.physicalSize = Size(width, 844);
@@ -90,7 +91,7 @@ Future<void> _mount(
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,
-          ).copyWith(textScaler: const TextScaler.linear(1.3)),
+          ).copyWith(textScaler: TextScaler.linear(scale)),
           child: child!,
         ),
         home: home,
@@ -124,99 +125,102 @@ void main() {
 
   for (final width in [390.0, 1440.0]) {
     for (final dark in [false, true]) {
-      testWidgets(
-        'month total links to exact records and existing history at $width dark=$dark',
-        (tester) async {
-          const name = '긴한국어이름이여러줄에걸쳐잘보이는지확인하는아주긴시험이름';
-          Transaction tx(
-            String id,
-            DateTime day, {
-            String type = 'income',
-            String? who = name,
-          }) => Transaction(
-            id: id,
-            userId: 'local-user',
-            categoryId: 'sys-15',
-            amount: 30000,
-            type: type,
-            transactionDate: day,
-            counterpartyName: who,
-            eventType: 'wedding',
-            createdAt: day,
-          );
-          final people = _People([person('p', name, label: '동료')]);
-          final records = _Records([
-            tx('in', DateTime(2024, 2, 29)),
-            tx('old', DateTime(2024, 1, 31)),
-            tx('next', DateTime(2024, 3, 1), who: '다음 달'),
-            tx(
-              'sent-old',
-              DateTime(2024, 1, 20),
-              type: 'expense',
-              who: '지난달 보냄',
-            ),
-            tx('anonymous', DateTime(2024, 2, 1), who: null),
-          ]);
-          final summary = AnalyticsSummary(
-            year: 2024,
-            month: 2,
-            income: 60000,
-            expense: 0,
-            balance: 60000,
-            incomeCount: 2,
-            expenseCount: 0,
-            receivedPeople: const MonthPeople(
-              [(name: name, amount: 30000.0)],
-              0,
-              1,
-            ),
-            sentPeople: const MonthPeople([], 0, 0),
-          );
-          await _mount(
-            tester,
-            people,
-            records,
-            width: width,
-            dark: dark,
-            home: Scaffold(
-              body: SingleChildScrollView(
-                child: MonthTotals(summary: summary, onReturn: () {}),
+      for (final scale in [1.0, 1.5]) {
+        testWidgets(
+          'month total links to exact records and existing history at $width dark=$dark scale=$scale',
+          (tester) async {
+            const name = '긴한국어이름이여러줄에걸쳐잘보이는지확인하는아주긴시험이름';
+            Transaction tx(
+              String id,
+              DateTime day, {
+              String type = 'income',
+              String? who = name,
+            }) => Transaction(
+              id: id,
+              userId: 'local-user',
+              categoryId: 'sys-15',
+              amount: 30000,
+              type: type,
+              transactionDate: day,
+              counterpartyName: who,
+              eventType: 'wedding',
+              createdAt: day,
+            );
+            final people = _People([person('p', name, label: '동료')]);
+            final records = _Records([
+              tx('in', DateTime(2024, 2, 29)),
+              tx('old', DateTime(2024, 1, 31)),
+              tx('next', DateTime(2024, 3, 1), who: '다음 달'),
+              tx(
+                'sent-old',
+                DateTime(2024, 1, 20),
+                type: 'expense',
+                who: '지난달 보냄',
               ),
-            ),
-          );
-          expect(find.textContaining(name), findsOneWidget);
-          expect(find.text('이름 없는 기록 1건'), findsOneWidget);
-          expect(tester.takeException(), isNull);
-          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-          await tester.pumpAndSettle();
-          expect(find.text('2024년 2월 받은 마음'), findsOneWidget);
-          expect(key('in'), findsOneWidget);
-          expect(key('anonymous'), findsOneWidget);
-          expect(key('old'), findsNothing);
-          expect(key('next'), findsNothing);
-          if (width >= AppFrame.breakpoint) {
-            expect(find.text('동료 · 결혼식'), findsOneWidget);
-            expect(find.text('2024.02.29'), findsWidgets);
-          } else {
-            expect(find.text('동료 · 결혼식 · 2024.02.29'), findsOneWidget);
-          }
-          await tester.tap(find.text(name));
-          await tester.pumpAndSettle();
-          expect(find.text('주고받은 내역'), findsOneWidget);
-          expect(find.text('기록 2건'), findsOneWidget);
-          await tester.pageBack();
-          await tester.pumpAndSettle();
-          await tester.pageBack();
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(key('month-total-expense'));
-          await tester.tap(key('month-total-expense'));
-          await tester.pumpAndSettle();
-          expect(find.text('2024년 2월 보낸 마음'), findsOneWidget);
-          expect(find.text('이 달에는 기록이 없어요'), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        },
-      );
+              tx('anonymous', DateTime(2024, 2, 1), who: null),
+            ]);
+            final summary = AnalyticsSummary(
+              year: 2024,
+              month: 2,
+              income: 60000,
+              expense: 0,
+              balance: 60000,
+              incomeCount: 2,
+              expenseCount: 0,
+              receivedPeople: const MonthPeople(
+                [(name: name, amount: 30000.0)],
+                0,
+                1,
+              ),
+              sentPeople: const MonthPeople([], 0, 0),
+            );
+            await _mount(
+              tester,
+              people,
+              records,
+              width: width,
+              dark: dark,
+              scale: scale,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: MonthTotals(summary: summary, onReturn: () {}),
+                ),
+              ),
+            );
+            expect(find.textContaining(name), findsOneWidget);
+            expect(find.text('이름 없는 기록 1건'), findsOneWidget);
+            expect(tester.takeException(), isNull);
+            await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+            await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+            await tester.pumpAndSettle();
+            expect(find.text('2024년 2월 받은 마음'), findsOneWidget);
+            expect(key('in'), findsOneWidget);
+            expect(key('anonymous'), findsOneWidget);
+            expect(key('old'), findsNothing);
+            expect(key('next'), findsNothing);
+            if (width >= AppFrame.breakpoint && scale == 1.0) {
+              expect(find.text('동료 · 결혼식'), findsOneWidget);
+              expect(find.text('2024.02.29'), findsWidgets);
+            } else {
+              expect(find.text('동료 · 결혼식 · 2024.02.29'), findsOneWidget);
+            }
+            await tester.tap(find.text(name));
+            await tester.pumpAndSettle();
+            expect(find.text('주고받은 내역'), findsOneWidget);
+            expect(find.text('기록 2건'), findsOneWidget);
+            await tester.pageBack();
+            await tester.pumpAndSettle();
+            await tester.pageBack();
+            await tester.pumpAndSettle();
+            await tester.ensureVisible(key('month-total-expense'));
+            await tester.tap(key('month-total-expense'));
+            await tester.pumpAndSettle();
+            expect(find.text('2024년 2월 보낸 마음'), findsOneWidget);
+            expect(find.text('이 달에는 기록이 없어요'), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
     }
   }
 

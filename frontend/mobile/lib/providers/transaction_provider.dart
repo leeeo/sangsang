@@ -162,4 +162,49 @@ class TransactionProvider extends ChangeNotifier {
       return false;
     }
   }
+
+  Future<bool> updateTransaction(
+    String id, {
+    required String categoryId,
+    required double amount,
+    required String type,
+    required String transactionDate,
+    String? counterpartyName,
+    String? memo,
+    String? eventType,
+  }) async {
+    try {
+      if (AppConfig.isLocal) {
+        await _store.updateTransaction(
+          id,
+          categoryId: categoryId,
+          amount: amount,
+          type: type,
+          transactionDate: transactionDate,
+          counterpartyName: counterpartyName,
+          memo: memo,
+          eventType: eventType,
+        );
+      } else {
+        await apiClient.dio.patch(
+          '/transactions/$id',
+          data: {
+            'category_id': categoryId,
+            'amount': amount,
+            'type': type,
+            'transaction_date': transactionDate,
+            'counterparty_name': counterpartyName == ''
+                ? null
+                : counterpartyName,
+            'memo': memo == '' ? null : memo,
+            'event_type': eventType,
+          },
+        );
+      }
+      await refresh();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 }
