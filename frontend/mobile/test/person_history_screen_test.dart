@@ -16,6 +16,7 @@ import 'package:sangbu_sangjo/widgets/amount_text.dart';
 import 'package:sangbu_sangjo/widgets/app_shell.dart';
 import 'package:sangbu_sangjo/widgets/month_total.dart';
 import 'package:sangbu_sangjo/widgets/record_tile.dart';
+import 'package:sangbu_sangjo/widgets/word_wrap_text.dart';
 
 import 'person_history_test.dart' show person, record;
 
@@ -241,7 +242,7 @@ void main() {
         await tester.tap(received);
         await tester.pumpAndSettle();
         expect(find.bySemanticsLabel(RegExp('답례할 때 참고')), findsWidgets);
-        expect(find.textContaining('금액을 맞출 필요는 없어요'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('금액을 맞출 필요는 없어요')), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
         final exchange = find.text('같은 예시');
@@ -251,7 +252,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('주고받은 내역'), findsOneWidget);
         expect(find.bySemanticsLabel(RegExp('같은 금액을 주고받았어요')), findsWidgets);
-        expect(find.text('답례할 때 참고'), findsNothing);
+        expect(find.bySemanticsLabel(RegExp('답례할 때 참고')), findsNothing);
         expect(tester.takeException(), isNull);
       }, semanticsEnabled: true);
 
@@ -282,7 +283,10 @@ void main() {
           find.descendant(of: totals, matching: find.text('1건')),
           findsNWidgets(2),
         );
-        expect(find.textContaining('받은 마음이 70,000원 더 많아요.'), findsOneWidget);
+        expect(
+          tester.widget<WordWrapText>(find.byType(WordWrapText)).text,
+          contains('받은 마음이 70,000원 더 많아요.'),
+        );
         expect(find.text('최근 기록 2026.11.30'), findsOneWidget);
         final newest = key('person-history-received');
         final older = key('person-history-sent');
@@ -291,12 +295,21 @@ void main() {
         await tester.ensureVisible(newest);
         expect(inside(newest, find.text(name)), findsNothing);
         expect(inside(newest, find.text('받은 축의금')), findsOneWidget);
-        final preview = inside(newest, find.textContaining('2026.11.30 · '));
+        expect(inside(newest, find.text('2026.11.30')), findsOneWidget);
+        final preview = inside(
+          newest,
+          find.byWidgetPredicate(
+            (widget) => widget is Text && widget.data == received.memo,
+          ),
+        );
         expect(tester.widget<Text>(preview).overflow, TextOverflow.ellipsis);
         expect(tester.widget<RecordTile>(newest).compact, isTrue);
         await tester.tap(newest);
         await tester.pumpAndSettle();
-        expect(find.text(received.memo!), findsOneWidget);
+        expect(
+          find.widgetWithText(SelectableText, received.memo!),
+          findsOneWidget,
+        );
         await tester.tap(find.text('닫기'));
         await tester.pumpAndSettle();
         await tester.scrollUntilVisible(
@@ -316,7 +329,7 @@ void main() {
         expect(tester.widget<RecordTile>(older).compact, isTrue);
         await tester.tap(older);
         await tester.pumpAndSettle();
-        expect(find.text(sent.memo!), findsOneWidget);
+        expect(find.widgetWithText(SelectableText, sent.memo!), findsOneWidget);
         await tester.tap(find.text('닫기'));
         await tester.pumpAndSettle();
         await tester.ensureVisible(key('person-detail-record'));

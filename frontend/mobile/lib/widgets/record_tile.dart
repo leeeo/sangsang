@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:leeeo_app_core/leeeo_app_core.dart';
@@ -120,56 +122,54 @@ class RecordTile extends StatelessWidget {
         shortDate ? 'MM.dd' : 'yyyy.MM.dd',
       ).format(record.transactionDate);
       final metaStyle = _meta.copyWith(color: colors.onSurfaceVariant);
-      final memo = record.memo?.trim().replaceAll(RegExp(r'\s+'), ' ');
+      final memo = personTimeline
+          ? record.memo?.trim().replaceAll(RegExp(r'\s+'), ' ')
+          : null;
+      final title = personTimeline && category == '분류 미지정' && event != null
+          ? transactionEvents[event] ?? category
+          : personTimeline
+          ? category
+          : name;
+      final dateText = Text(date, style: metaStyle);
+      final categoryLabel = [
+        if (relationship != null && relationship.isNotEmpty) relationship,
+        eventLabel,
+      ].join(' · ');
+      final directionText = Text(
+        direction,
+        style: _meta.copyWith(color: color),
+      );
       return _compactFrame(
         context,
         title: Text(
-          personTimeline
-              ? (category == '분류 미지정' && event != null
-                    ? transactionEvents[event] ?? category
-                    : category)
-              : name,
+          title,
           style: _title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          maxLines: personTimeline ? null : 1,
+          overflow: personTimeline ? null : TextOverflow.ellipsis,
         ),
         amount: AmountText(
           amount: record.amount,
           isExpense: record.isExpense,
           fontSize: LeeeoType.body,
         ),
-        meta: Text(
-          (personTimeline
-                  ? [date, if (memo != null && memo.isNotEmpty) memo]
-                  : [
-                      if (relationship != null && relationship.isNotEmpty)
-                        relationship,
-                      eventLabel,
-                      date,
-                    ])
-              .join(' · '),
-          style: metaStyle,
-          maxLines: personTimeline ? 1 : null,
-          overflow: personTimeline ? TextOverflow.ellipsis : null,
-        ),
+        meta: Text('$categoryLabel · $date', style: metaStyle),
+        memo: memo == null || memo.isEmpty
+            ? null
+            : Text(
+                memo,
+                style: metaStyle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
         tableCategory: Text(
-          [
-            if (relationship != null && relationship.isNotEmpty) relationship,
-            eventLabel,
-          ].join(' · '),
+          categoryLabel,
           style: metaStyle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        tableDate: Text(
-          date,
-          style: metaStyle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        direction: ExcludeSemantics(
-          child: Text(direction, style: _meta.copyWith(color: color)),
-        ),
+        tableDate: dateText,
+        directionText: directionText,
+        direction: ExcludeSemantics(child: directionText),
         details: details,
       );
     }
@@ -314,6 +314,22 @@ class RecordTile extends StatelessWidget {
     fontWeight: FontWeight.w600,
   );
 
+  double _textWidth(BuildContext context, Text text) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text.data,
+        style: DefaultTextStyle.of(context).style.merge(text.style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width.ceilToDouble();
+    painter.dispose();
+    return width;
+  }
+
   Widget _compactFrame(
     BuildContext context, {
     required Widget title,
@@ -322,6 +338,8 @@ class RecordTile extends StatelessWidget {
     required Widget direction,
     required Widget tableCategory,
     required Widget tableDate,
+    Text? directionText,
+    Widget? memo,
     VoidCallback? details,
   }) {
     final content = Padding(
@@ -331,30 +349,59 @@ class RecordTile extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, bounds) {
+          const gap = LeeeoSpace.sm;
+          Widget totalsBelow() => Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: gap,
+            children: [amount, direction],
+          );
           if (personTimeline) {
+            final categoryWidth = _textWidth(context, title as Text);
+            final dateWidth = _textWidth(context, tableDate as Text);
+            final limit =
+                bounds.maxWidth - gap - math.max(categoryWidth, dateWidth);
+            final sideBySide =
+                limit >= _textWidth(context, directionText!) &&
+                (amount as AmountText).fitsWidth(context, limit);
             final identity = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [title, meta],
+              children: [
+                title,
+                LayoutBuilder(
+                  builder: (context, identityBounds) {
+                    if (memo == null ||
+                        identityBounds.maxWidth <= dateWidth + gap) {
+                      return tableDate;
+                    }
+                    return Row(
+                      children: [
+                        SizedBox(width: dateWidth, child: tableDate),
+                        const SizedBox(width: gap),
+                        Expanded(child: memo),
+                      ],
+                    );
+                  },
+                ),
+              ],
             );
-            final value = Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [amount, direction],
-            );
-            final limit = bounds.maxWidth - LeeeoSpace.touch - LeeeoSpace.sm;
-            if (amount is AmountText && !amount.fitsWidth(context, limit)) {
+            if (!sideBySide) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [identity, value],
+                children: [identity, totalsBelow()],
               );
             }
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: identity),
-                const SizedBox(width: LeeeoSpace.sm),
+                const SizedBox(width: gap),
                 ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: limit),
-                  child: value,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [amount, direction],
+                  ),
                 ),
               ],
             );
@@ -372,33 +419,29 @@ class RecordTile extends StatelessWidget {
               ]),
             );
           }
+          final amountWidth = (bounds.maxWidth - LeeeoSpace.touch - gap).clamp(
+            0.0,
+            double.infinity,
+          );
+          if (amount is AmountText && !amount.fitsWidth(context, amountWidth)) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [title, meta, totalsBelow()],
+            );
+          }
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              LayoutBuilder(
-                builder: (context, bounds) {
-                  final amountWidth =
-                      (bounds.maxWidth - LeeeoSpace.touch - LeeeoSpace.sm)
-                          .clamp(0.0, double.infinity);
-                  if (amount is AmountText &&
-                      !amount.fitsWidth(context, amountWidth)) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [title, amount],
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: title),
-                      const SizedBox(width: LeeeoSpace.sm),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: amountWidth),
-                        child: amount,
-                      ),
-                    ],
-                  );
-                },
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: title),
+                  const SizedBox(width: gap),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: amountWidth),
+                    child: amount,
+                  ),
+                ],
               ),
               Wrap(
                 alignment: WrapAlignment.spaceBetween,

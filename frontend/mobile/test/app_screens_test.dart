@@ -1046,7 +1046,10 @@ void main() {
     );
     await tester.tap(first);
     await tester.pumpAndSettle();
-    expect(find.text('식이 끝나고 식구들과 인사를 나눴어요.'), findsOneWidget);
+    expect(
+      find.widgetWithText(SelectableText, '식이 끝나고 식구들과 인사를 나눴어요.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('navigation switches at 1024 without clearing the search', (
@@ -1071,6 +1074,92 @@ void main() {
     expect(find.text('장하윤'), findsWidgets);
     expect(find.byKey(const ValueKey('review-1')), findsNothing);
   });
+
+  for (final dark in [false, true]) {
+    testWidgets('full compact row date at 320 and 150% dark=$dark', (
+      tester,
+    ) async {
+      final records = _Records(review: true);
+      final large = records.values.firstWhere((item) => item.id == 'review-10');
+      records.values
+        ..clear()
+        ..add(large);
+      final person = PersonHistory.group(_People(review: true).items, [
+        large,
+      ]).firstWhere((item) => item.records.isNotEmpty);
+      for (final (name, screen, rowKey, date) in [
+        ('records', const TransactionListScreen(), large.id, '10.25'),
+        ('home', const HomeScreen(), 'home-record-${large.id}', '2026.10.25'),
+        (
+          'person-history',
+          PersonDetailScreen(person: person, onRefresh: () async {}),
+          'person-history-${large.id}',
+          '2026.10.25',
+        ),
+      ]) {
+        final key = await mount(
+          tester,
+          screen,
+          width: 320,
+          scale: 1.5,
+          dark: dark,
+          records: records,
+        );
+        final row = find.byKey(ValueKey(rowKey));
+        await tester.scrollUntilVisible(
+          row,
+          140,
+          scrollable: find
+              .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        final dateFinder = find.descendant(
+          of: row,
+          matching: find.textContaining(date),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(dateFinder);
+        final text = paragraph.text.toPlainText();
+        final offset = text.indexOf(date);
+        final boxes = paragraph.getBoxesForSelection(
+          TextSelection(baseOffset: offset, extentOffset: offset + date.length),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse, reason: name);
+        expect(boxes, hasLength(1), reason: name);
+        expect(
+          boxes.single.right,
+          lessThanOrEqualTo(paragraph.size.width + .5),
+          reason: name,
+        );
+        final amount = find.descendant(
+          of: row,
+          matching: find.text('123,456,789,012원'),
+        );
+        final direction = find.descendant(
+          of: row,
+          matching: find.text('받은 마음'),
+        );
+        expect(
+          tester.getTopLeft(amount).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(dateFinder).dy),
+        );
+        expect(
+          tester.getTopLeft(direction).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(dateFinder).dy),
+        );
+        expect(tester.takeException(), isNull);
+        await capture(
+          tester,
+          key,
+          'narrow-$name-12-digit-${dark ? 'dark' : 'light'}',
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+  }
 
   testWidgets('desktop ledger columns keep a long name and 12-digit amount', (
     tester,

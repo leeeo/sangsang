@@ -20,6 +20,7 @@ import '../../providers/category_provider.dart';
 import '../../widgets/android_app_card.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/delayed_spinner.dart';
+import '../../widgets/word_wrap_text.dart';
 import 'backup_qr_screen.dart';
 import 'ledger_import_screen.dart';
 
@@ -340,7 +341,7 @@ class _BackupScreenState extends State<BackupScreen> {
                     children: [
                       const Padding(
                         padding: EdgeInsets.all(LeeeoSpace.md),
-                        child: _WordWrap(
+                        child: WordWrapText(
                           '원래 기기에서 만든 JSON 파일을 새 기기에 옮긴 뒤 복원하세요. '
                           '웹과 Android에서 같은 파일을 쓸 수 있어요.',
                         ),
@@ -409,19 +410,19 @@ class _WebStorageNotice extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const _WordWrap(
+              const WordWrapText(
                 '장부는 이 브라우저에만 있어요. 다른 기기, 브라우저, '
                 '시크릿 창에서는 열 수 없어요.',
               ),
               const SizedBox(height: 8),
-              const _WordWrap(
+              const WordWrapText(
                 '브라우저 데이터를 지우면 JSON 백업 없이는 복구할 수 없어요. '
                 '이름과 금액이 담긴 백업 파일은 안전하게 보관하세요.',
               ),
               if (remind)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
-                  child: _WordWrap('시간이 날 때 JSON 백업을 만들어 두세요.'),
+                  child: WordWrapText('시간이 날 때 JSON 백업을 만들어 두세요.'),
                 ),
               const SizedBox(height: 8),
               Wrap(
@@ -485,14 +486,14 @@ class _Notice extends StatelessWidget {
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _WordWrap('기록은 이 기기나 브라우저에만 저장돼요.'),
+                  WordWrapText('기록은 이 기기나 브라우저에만 저장돼요.'),
                   SizedBox(height: LeeeoSpace.xs),
-                  _WordWrap(
+                  WordWrapText(
                     '휴대폰 분실, 앱 삭제, 브라우저 데이터 삭제 시 '
                     'JSON 백업 없이는 복구할 수 없어요.',
                   ),
                   SizedBox(height: LeeeoSpace.xs),
-                  _WordWrap('이름과 금액이 담긴 백업 파일은 안전하게 보관하세요.'),
+                  WordWrapText('이름과 금액이 담긴 백업 파일은 안전하게 보관하세요.'),
                 ],
               ),
             ),
@@ -562,8 +563,8 @@ class _ActionTile extends StatelessWidget {
         vertical: LeeeoSpace.xs,
       ),
       leading: Icon(icon, color: colors.primary),
-      title: _WordWrap(title, style: theme.textTheme.titleSmall),
-      subtitle: _WordWrap(
+      title: WordWrapText(title, style: theme.textTheme.titleSmall),
+      subtitle: WordWrapText(
         subtitle,
         style: theme.textTheme.bodySmall?.copyWith(
           color: colors.onSurfaceVariant,
@@ -573,22 +574,4 @@ class _ActionTile extends StatelessWidget {
       onTap: onTap,
     );
   }
-}
-
-/// Like the home greeting, only wrap at the boundaries between words.
-class _WordWrap extends StatelessWidget {
-  final String text;
-  final TextStyle? style;
-
-  const _WordWrap(this.text, {this.style});
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: text,
-    excludeSemantics: true,
-    child: Wrap(
-      spacing: LeeeoSpace.xs,
-      children: [for (final word in text.split(' ')) Text(word, style: style)],
-    ),
-  );
 }

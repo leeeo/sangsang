@@ -6,6 +6,7 @@ import '../../models/person_history.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/ledger_columns.dart';
 import '../../widgets/ledger_group_row.dart';
+import '../../widgets/word_wrap_text.dart';
 
 String? personRelationLabel(String? value) =>
     const {
@@ -324,7 +325,7 @@ class PersonTotals extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           if (compact)
-            Text(
+            WordWrapText(
               '${person.exchangeHint == PersonExchangeHint.balanced ? hint : summary} '
               '${person.exchangeHint == PersonExchangeHint.replyReference ? '답례할 때 참고만 하세요. ' : ''}'
               '금액을 맞출 필요는 없어요.',

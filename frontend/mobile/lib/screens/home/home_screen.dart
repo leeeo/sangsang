@@ -17,6 +17,7 @@ import '../../providers/transaction_provider.dart';
 import '../../widgets/android_app_card.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/record_tile.dart';
+import '../../widgets/word_wrap_text.dart';
 import '../../widgets/month_total.dart';
 import '../../widgets/in_app_browser_notice.dart';
 import '../reminders/reminder_screen.dart';
@@ -190,17 +191,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   sliver: SliverList.list(
                     children: [
                       if (kIsWeb) const InAppBrowserNotice(),
-                      Semantics(
+                      WordWrapText(
+                        '마음 기록',
                         header: true,
-                        label: '$greeting 마음 기록',
-                        excludeSemantics: true,
-                        child: Wrap(
-                          spacing: LeeeoSpace.sm,
-                          children: [
-                            Text(greeting, style: greetingStyle),
-                            Text('마음 기록', style: greetingStyle),
-                          ],
-                        ),
+                        leadingPhrase: greeting,
+                        style: greetingStyle,
+                        spacing: LeeeoSpace.sm,
                       ),
                       const SizedBox(height: LeeeoSpace.md),
                       FilledButton.icon(
