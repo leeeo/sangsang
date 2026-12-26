@@ -32,6 +32,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   String? _eventType;
   String? _saveError;
   bool _categoryError = false;
+  bool _nameUnknown = false;
   final DateTime _initialDate = DateTime.now();
   late DateTime _date;
   bool _isSubmitting = false;
@@ -42,6 +43,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       (_amountCtrl.text.isNotEmpty ||
           _memoCtrl.text.isNotEmpty ||
           _counterpartyCtrl.text != (widget.initialCounterpartyName ?? '') ||
+          _nameUnknown ||
           _type != widget.initialType ||
           _categoryId != null ||
           _eventType != null ||
@@ -88,6 +90,13 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     if (mounted && picked != null) setState(() => _date = picked);
   }
 
+  String? _validatePerson(String? value) {
+    if (_nameUnknown) return null;
+    final length = value?.trim().length ?? 0;
+    if (length == 0) return '이름을 입력하거나 ‘이름을 몰라요’를 선택해 주세요.';
+    return length > 100 ? '이름은 100자 이내로 입력해 주세요.' : null;
+  }
+
   String? _validateAmount(String? value) {
     final text = value?.trim() ?? '';
     if (text.isEmpty) return '금액을 입력해 주세요.';
@@ -114,7 +123,13 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   }
 
   Future<void> _submit() async {
-    if (_isSubmitting || !_formKey.currentState!.validate()) return;
+    if (_isSubmitting) return;
+    final invalid = _formKey.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      // The first missing field can be scrolled out of view above the button.
+      await Scrollable.ensureVisible(invalid.first.context, alignment: 0.1);
+      return;
+    }
     setState(() {
       _isSubmitting = true;
       _saveError = null;
@@ -211,6 +226,43 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                             ],
                           ),
                           const SizedBox(height: 16),
+                          // Rebuilt on toggle, so an old error does not stay on a switched-off field.
+                          KeyedSubtree(
+                            key: ValueKey('person-unknown-$_nameUnknown'),
+                            child: TextFormField(
+                              key: const ValueKey('record-person'),
+                              autovalidateMode:
+                                  AutovalidateMode.onUserInteraction,
+                              controller: _counterpartyCtrl,
+                              enabled: !_isSubmitting && !_nameUnknown,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: _type == 'expense'
+                                    ? '누구에게 보냈나요?'
+                                    : '누구에게 받았나요?',
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.always,
+                                hintText: '예: 김민수 (직장)',
+                                errorMaxLines: 3,
+                              ),
+                              validator: _validatePerson,
+                            ),
+                          ),
+                          CheckboxListTile(
+                            key: const ValueKey('record-person-unknown'),
+                            contentPadding: EdgeInsets.zero,
+                            horizontalTitleGap: 4,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: const Text('이름을 몰라요'),
+                            value: _nameUnknown,
+                            onChanged: _isSubmitting
+                                ? null
+                                : (value) => setState(() {
+                                    _nameUnknown = value ?? false;
+                                    if (_nameUnknown) _counterpartyCtrl.clear();
+                                  }),
+                          ),
+                          const SizedBox(height: 8),
                           TextFormField(
                             key: const ValueKey('record-amount'),
                             autovalidateMode:
@@ -318,21 +370,6 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                               label: const Text('분류 다시 불러오기'),
                             ),
                           ],
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            key: const ValueKey('record-person'),
-                            controller: _counterpartyCtrl,
-                            enabled: !_isSubmitting,
-                            textInputAction: TextInputAction.next,
-                            decoration: const InputDecoration(
-                              labelText: '함께한 사람 (선택)',
-                              hintText: '예: 김민수 (직장), 김민수 (친구)',
-                            ),
-                            validator: (value) =>
-                                (value?.trim().length ?? 0) > 100
-                                ? '이름은 100자 이내로 입력해 주세요.'
-                                : null,
-                          ),
                           const SizedBox(height: 16),
                           OutlinedButton.icon(
                             key: const ValueKey('record-date'),

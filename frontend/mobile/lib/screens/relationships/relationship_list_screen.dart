@@ -90,7 +90,7 @@ class _RelationshipListScreenState extends State<RelationshipListScreen> {
           ..sort((a, b) => PersonHistory.compare(a, b, _order));
     return Scaffold(
       appBar: AppBar(
-        title: const Text('함께한 사람'),
+        title: const Text('주고받은 사람'),
         actions: [
           PopupMenuButton<PersonOrder>(
             tooltip: '사람 목록 정렬',
@@ -186,7 +186,7 @@ class _RelationshipListScreenState extends State<RelationshipListScreen> {
                     hasScrollBody: false,
                     child: AppEmptyState(
                       icon: Icons.people_outline,
-                      title: '아직 함께한 사람이 없어요',
+                      title: '아직 주고받은 사람이 없어요',
                       message: '이름과 함께 마음을 기록하거나 사람을 추가해 보세요.',
                       actionLabel: '첫 사람 추가하기',
                       onAction: _addPerson,

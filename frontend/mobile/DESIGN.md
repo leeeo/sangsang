@@ -20,7 +20,8 @@
 | transaction | 기록 |
 | transaction form | 마음 기록 |
 | transaction list | 주고받은 기록 |
-| relationship | 함께한 사람 / 관계(입력 항목) |
+| relationship | 주고받은 사람 / 관계(입력 항목) |
+| counterpartyName(입력) | 보낸 마음: 누구에게 보냈나요? / 받은 마음: 누구에게 받았나요? (필수, 모르면 ‘이름을 몰라요’) |
 | analytics | 마음 돌아보기 |
 | balance | 주고받은 차이 |
 

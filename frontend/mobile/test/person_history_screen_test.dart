@@ -328,7 +328,7 @@ void main() {
     final rows = <Transaction>[];
     final records = _Records(rows);
     await _mount(tester, _People([]), records);
-    expect(find.text('아직 함께한 사람이 없어요'), findsOneWidget);
+    expect(find.text('아직 주고받은 사람이 없어요'), findsOneWidget);
     rows.addAll([
       record('recent', '예시 01', 30, 10000),
       record('largest', '예시 02', 20, 100000),

@@ -313,10 +313,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('amount requires positive finite integer KRW within limit',
+  testWidgets('a record needs a name unless the name is marked unknown',
       (tester) async {
     final records = _Records();
     await _mount(tester, const TransactionFormScreen(), records: records);
+    expect(find.text('누구에게 보냈나요?'), findsOneWidget);
+    await _tap(tester, _key('record-direction-income'));
+    expect(find.text('누구에게 받았나요?'), findsOneWidget);
+    await _selectCategory(tester, 'received');
+    await tester.enterText(_key('record-amount'), '50,000');
+    await tester.enterText(_key('record-person'), '   ');
+    await tester.ensureVisible(_key('record-memo'));
+    await tester.pumpAndSettle();
+    await tester.tap(_key('record-save'));
+    await tester.pumpAndSettle();
+    expect(records.calls, isEmpty);
+    expect(_field(tester, 'record-person').hasError, isTrue);
+    expect(_key('record-person').hitTestable(), findsOneWidget);
+
+    await _tap(tester, _key('record-person-unknown'));
+    expect(find.textContaining('이름을 입력하거나'), findsNothing);
+    await _tap(tester, _key('record-person-unknown'));
+    await tester.enterText(_key('record-person'), '김민수');
+    await _tap(tester, _key('record-person-unknown'));
+    final name = tester.widget<TextFormField>(_key('record-person'));
+    expect((name.enabled, name.controller!.text), (false, ''));
+    final submitted = records.submitted.future;
+    await _tap(tester, _key('record-save'));
+    await submitted;
+    expect(records.calls.single['person'], isEmpty);
+    records.completion.complete(false);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('amount requires positive finite integer KRW within limit',
+      (tester) async {
+    final records = _Records();
+    await _mount(tester, const TransactionFormScreen(
+      initialCounterpartyName: '김민수',
+    ), records: records);
     await _selectCategory(tester, 'sent');
     for (final invalid in [
       '', '0', '-1', '1.5', 'NaN', 'Infinity', '1,00', '1000000000000',
@@ -341,7 +377,9 @@ void main() {
   testWidgets('quick amounts replace input with grouped KRW and save exact won',
       (tester) async {
     final records = _Records();
-    await _mount(tester, const TransactionFormScreen(), records: records);
+    await _mount(tester, const TransactionFormScreen(
+      initialCounterpartyName: '김민수',
+    ), records: records);
     await _selectCategory(tester, 'sent');
     for (final amount in [30000, 50000, 100000, 200000]) {
       await _tap(tester, _key('record-quick-$amount'));
@@ -428,6 +466,7 @@ void main() {
     ), records: records);
     await _tap(tester, _key('open-record'));
     await tester.pumpAndSettle();
+    await _tap(tester, _key('record-person-unknown'));
     await _selectCategory(tester, 'received');
     await tester.enterText(_key('record-amount'), '100000');
     await _tap(tester, _key('record-event'));
@@ -443,6 +482,7 @@ void main() {
     await _tap(tester, _key('record-save'));
     await submitted;
     expect(records.calls.single['eventType'], 'wedding');
+    expect(records.calls.single['person'], isEmpty);
     expect(records.calls.single['type'], 'income');
     expect(records.calls.single['categoryId'], 'received');
     records.completion.complete(true);

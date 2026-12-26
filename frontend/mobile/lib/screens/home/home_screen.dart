@@ -257,7 +257,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: Icons.volunteer_activism_outlined,
                     title: '첫 마음을 남겨보세요',
                     message:
-                        '함께한 사람과 경조사를 기록하면\n'
+                        '주고받은 사람과 경조사를 기록하면\n'
                         '다음에 챙길 때 꺼내볼 수 있어요.',
                   ),
                 )
