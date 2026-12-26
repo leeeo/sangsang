@@ -119,6 +119,7 @@ class _Records extends TransactionProvider {
   String? lastType;
   int? lastLimit;
   String? failure;
+  int requests = 0;
   bool loading = false;
   bool deleteSuccess = false;
   @override
@@ -145,6 +146,7 @@ class _Records extends TransactionProvider {
     String? type,
     bool append = false,
   }) async {
+    requests++;
     lastType = type;
     lastLimit = limit;
     notifyListeners();
@@ -206,7 +208,8 @@ class _Summary extends AnalyticsProvider {
   @override
   final bool isLoading;
   @override
-  final String? summaryError;
+  String? summaryError;
+  int requests = 0;
   _Summary({
     this.empty = false,
     this.review = false,
@@ -247,7 +250,10 @@ class _Summary extends AnalyticsProvider {
         : 1,
   );
   @override
-  Future<void> fetchSummary({int? year, int? month}) async {}
+  Future<void> fetchSummary({int? year, int? month}) async {
+    requests++;
+    notifyListeners();
+  }
 }
 
 class _People extends RelationshipProvider {
@@ -336,6 +342,7 @@ void main() {
     bool dark = false,
     double scale = 1,
     _Records? records,
+    _Summary? summary,
     bool empty = false,
     ThemeModeController? themeMode,
     bool review = false,
@@ -377,13 +384,15 @@ void main() {
             value: records ?? _Records(review: review),
           ),
           ChangeNotifierProvider<AnalyticsProvider>.value(
-            value: _Summary(
-              empty: empty,
-              review: review,
-              incomeOverride: incomeOverride,
-              isLoading: loading,
-              summaryError: failure,
-            ),
+            value:
+                summary ??
+                _Summary(
+                  empty: empty,
+                  review: review,
+                  incomeOverride: incomeOverride,
+                  isLoading: loading,
+                  summaryError: failure,
+                ),
           ),
           ChangeNotifierProvider<RelationshipProvider>.value(
             value: _People(review: review, empty: empty, error: failure),
@@ -638,13 +647,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(records.lastType, isNull);
       expect(records.lastLimit, -1);
-      expect(find.text('결과 1건 · 합계 150,000원'), findsOneWidget);
+      expectRecordSummary(1, received: '150,000원');
       final refresh = tester
           .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
           .show();
       await tester.pumpAndSettle();
       await refresh;
-      expect(find.text('결과 1건 · 합계 150,000원'), findsOneWidget);
+      expectRecordSummary(1, received: '150,000원');
       await tester.tap(find.byKey(const ValueKey('list-add-record')));
       await tester.pumpAndSettle();
       expect(
@@ -717,13 +726,9 @@ void main() {
     expect(records.total, 1);
   });
 
-  testWidgets('advanced filter count and clear preserve the direction chip', (
-    tester,
-  ) async {
-    await mount(tester, const TransactionListScreen());
-    final filter = find.byKey(const ValueKey('record-filters'));
-    await tester.tap(find.byKey(const ValueKey('filter-income')));
-    await tester.pumpAndSettle();
+  final filter = find.byKey(const ValueKey('record-filters'));
+
+  Future<void> applyTwoFilters(WidgetTester tester) async {
     await tester.tap(filter);
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<String>));
@@ -737,9 +742,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('적용'));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('advanced filter count and clear preserve the direction chip', (
+    tester,
+  ) async {
+    await mount(tester, const TransactionListScreen());
+    await tester.tap(find.byKey(const ValueKey('filter-income')));
+    await tester.pumpAndSettle();
+    await applyTwoFilters(tester);
     expect(find.text('필터 2'), findsOneWidget);
     expect(find.text('2026년 10월'), findsNothing);
-    expect(find.text('결과 1건 · 합계 150,000원'), findsOneWidget);
+    expectRecordSummary(1, received: '150,000원');
     await tester.tap(filter);
     await tester.pumpAndSettle();
     await tester.tap(find.text('필터 초기화'));
@@ -747,8 +761,140 @@ void main() {
     expect(find.text('필터'), findsOneWidget);
     expect(find.text('필터 2'), findsNothing);
     expect(find.text('2026년 10월'), findsOneWidget);
-    expect(find.text('결과 1건 · 합계 150,000원'), findsOneWidget);
+    expectRecordSummary(1, received: '150,000원');
   });
+
+  testWidgets(
+    'record summary shows directional amounts without combining them',
+    (tester) async {
+      await mount(
+        tester,
+        const TransactionListScreen(),
+        width: 320,
+        scale: 1.5,
+        review: true,
+      );
+      expectRecordSummary(14, sent: '900,000원', received: '123,458,339,012원');
+      final sent = find.text('보냄 900,000원');
+      final received = find.text('받음 123,458,339,012원');
+      expect(
+        tester.getTopLeft(received).dy,
+        greaterThan(tester.getTopLeft(sent).dy),
+      );
+      expect(tester.widget<Text>(received).softWrap, isFalse);
+      expect(find.textContaining('합계'), findsNothing);
+      final summary = find.byKey(const ValueKey('record-summary'));
+      expect(
+        find.ancestor(of: summary, matching: find.byType(Tooltip)),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('filter-expense')));
+      await tester.pumpAndSettle();
+      expectRecordSummary(7, sent: '900,000원');
+      await tester.tap(find.byKey(const ValueKey('filter-income')));
+      await tester.pumpAndSettle();
+      expectRecordSummary(7, received: '123,458,339,012원');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('review record detail, deletion and applied filters', (
+    tester,
+  ) async {
+    final key = await mount(
+      tester,
+      const TransactionListScreen(),
+      review: true,
+    );
+    await tester.tap(find.byKey(const ValueKey('review-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('식이 끝나고 식구들과 인사를 나눴어요.'), findsOneWidget);
+    await capture(tester, key, 'review-record-detail');
+    await tester.tap(find.byKey(const ValueKey('delete-review-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('이 기록을 지울까요?'), findsOneWidget);
+    await capture(tester, key, 'review-record-delete');
+    await tester.tap(find.text('남겨두기'));
+    await tester.pumpAndSettle();
+    await applyTwoFilters(tester);
+    expect(find.text('필터 2'), findsOneWidget);
+    await capture(tester, key, 'review-record-active-filters');
+    await tester.tap(filter);
+    await tester.pumpAndSettle();
+    expect(find.text('큰 금액순'), findsWidgets);
+    await capture(tester, key, 'review-record-filter-sheet');
+  });
+
+  testWidgets('review person detail shows the record action', (tester) async {
+    final key = await mount(
+      tester,
+      const RelationshipListScreen(),
+      review: true,
+    );
+    await tester.tap(find.byKey(const ValueKey('person-review-person-0')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('person-detail-record')).hitTestable(),
+      findsOneWidget,
+    );
+    await capture(tester, key, 'review-person-detail');
+  });
+
+  for (final (monthFails, recentFails) in [
+    (true, true),
+    (true, false),
+    (false, true),
+  ]) {
+    testWidgets(
+      'home retry isolates the failed sections: month=$monthFails recent=$recentFails',
+      (tester) async {
+        final summary = _Summary(
+          summaryError: monthFails ? '이 달의 기록 오류' : null,
+        );
+        final records = _Records()..failure = recentFails ? '최근 기록 오류' : null;
+        await mount(
+          tester,
+          const HomeScreen(),
+          records: records,
+          summary: summary,
+        );
+        final error = find.byType(AppErrorState);
+        expect(error, findsOneWidget);
+        expect(
+          tester.widget(error).key,
+          ValueKey(
+            monthFails && recentFails
+                ? 'home-combined-error'
+                : monthFails
+                ? 'home-month-error'
+                : 'home-recent-error',
+          ),
+        );
+        final retry = find.text('다시 불러오기');
+        expect(retry, findsOneWidget);
+        expect(
+          finderForMonth('income'),
+          monthFails ? findsNothing : findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('home-record-sent')),
+          recentFails ? findsNothing : findsOneWidget,
+        );
+        expect(summary.requests, 1);
+        expect(records.requests, 1);
+        summary.summaryError = null;
+        records.failure = null;
+        await tester.ensureVisible(retry);
+        await tester.tap(retry);
+        await tester.pumpAndSettle();
+        expect(summary.requests, monthFails ? 2 : 1);
+        expect(records.requests, recentFails ? 2 : 1);
+        expect(error, findsNothing);
+        expect(finderForMonth('income'), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-record-sent')), findsOneWidget);
+      },
+    );
+  }
 
   testWidgets(
     'record direction chips offer keyboard focus and filter closes with Escape',
@@ -779,7 +925,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
-      expect(find.text('결과 1건 · 합계 100,000원'), findsOneWidget);
+      expectRecordSummary(1, sent: '100,000원');
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -795,16 +941,10 @@ void main() {
     tester,
   ) async {
     await mount(tester, const HomeScreen(), review: true);
-    final list = tester.widget<ListView>(find.byType(ListView));
-    final sections =
-        (list.childrenDelegate as SliverChildListDelegate).children;
-    int index(String name) => sections.indexWhere(
-      (widget) =>
-          widget.key == ValueKey(name) ||
-          (widget is Card && widget.child?.key == ValueKey(name)) ||
-          (widget is Align && widget.child?.key == ValueKey(name)),
-    );
-    final ordered = [
+    final scrollable = find.byType(Scrollable);
+    final position = tester.state<ScrollableState>(scrollable).position;
+    final ordered = <double>[];
+    for (final name in [
       'home-add-record',
       'home-month-heading',
       'home-recent-heading',
@@ -812,14 +952,20 @@ void main() {
       'home-record-review-2',
       'home-reception',
       'home-backup-reminder',
-    ].map(index).toList();
-    expect(ordered, everyElement(greaterThanOrEqualTo(0)));
+    ]) {
+      final target = find.byKey(ValueKey(name));
+      if (target.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(target, 140, scrollable: scrollable);
+        await tester.pumpAndSettle();
+      }
+      ordered.add(tester.getTopLeft(target).dy + position.pixels);
+      if (name == 'home-record-review-2') {
+        expect(position.pixels, 0);
+        expect(target.hitTestable(), findsOneWidget);
+      }
+    }
     expect(ordered.toSet(), hasLength(ordered.length));
     expect(ordered, ordered.toList()..sort());
-    expect(
-      find.byKey(const ValueKey('home-record-review-2')).hitTestable(),
-      findsOneWidget,
-    );
   });
 
   testWidgets(
@@ -845,3 +991,20 @@ void main() {
 
 Finder finderForMonth(String direction) =>
     find.byKey(ValueKey('month-total-$direction'));
+
+void expectRecordSummary(int count, {String? sent, String? received}) {
+  final summary = find.byKey(const ValueKey('record-summary'));
+  Finder item(String label) =>
+      find.descendant(of: summary, matching: find.text(label));
+  expect(item('$count건'), findsOneWidget);
+  expect(
+    find.descendant(of: summary, matching: find.textContaining('보냄')),
+    sent == null ? findsNothing : findsOneWidget,
+  );
+  expect(
+    find.descendant(of: summary, matching: find.textContaining('받음')),
+    received == null ? findsNothing : findsOneWidget,
+  );
+  if (sent != null) expect(item('보냄 $sent'), findsOneWidget);
+  if (received != null) expect(item('받음 $received'), findsOneWidget);
+}

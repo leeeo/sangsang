@@ -210,6 +210,13 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
     // records. That is not a result from this screen's first query.
     final initialPending = _firstLoad;
     final usable = !_categoryError && records.error == null;
+    final groupByMonth = local && month == null && _order == RecordOrder.newest;
+    bool sharesMonth(int index, DateTime date) {
+      if (index < 0 || index >= visible.length) return false;
+      final other = visible[index].transactionDate;
+      return other.year == date.year && other.month == date.month;
+    }
+
     final filters = month != null
         ? const SizedBox.shrink()
         : Column(
@@ -248,8 +255,10 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                       onPressed: _openFilters,
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: LeeeoSpace.sm,
+                          horizontal: LeeeoSpace.md,
                         ),
+                        textStyle: Theme.of(context).textTheme.labelLarge
+                            ?.copyWith(fontWeight: FontWeight.w500),
                       ),
                       icon: const Icon(Icons.tune, size: LeeeoSpace.lg),
                       label: Text(
@@ -262,17 +271,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
               if (initialPending)
                 const SizedBox.shrink()
               else if (usable && result != null)
-                Tooltip(
-                  message:
-                      '보냄 ${formatKRW(result.sent)} · 받음 ${formatKRW(result.received)}',
-                  child: Text(
-                    '결과 ${visible.length}건 · 합계 ${formatKRW(result.total)}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                )
+                _summary(context, result)
               else if (usable)
                 Text('기록 ${records.total}건'),
             ],
@@ -308,7 +307,7 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                     20,
                     LeeeoSpace.sm,
                     20,
-                    LeeeoSpace.sm,
+                    LeeeoSpace.xs,
                   ),
                   sliver: SliverToBoxAdapter(
                     child: initialPending && month == null
@@ -337,9 +336,15 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                                     local &&
                                     month == null &&
                                     _order == RecordOrder.newest)
-                                  _monthHeading('0000년 00월', skeleton: true),
+                                  _monthHeading(
+                                    '0000년 00월',
+                                    first: true,
+                                    skeleton: true,
+                                  ),
                                 RecordTile.skeleton(
                                   key: ValueKey('record-skeleton-$index'),
+                                  firstInGroup: index == 0,
+                                  lastInGroup: index == 6,
                                 ),
                               ],
                             ),
@@ -397,22 +402,16 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                         final record = visible[index];
                         final person = peopleByRecord[record.id];
                         final date = record.transactionDate;
-                        final previous = index == 0
-                            ? null
-                            : visible[index - 1].transactionDate;
                         final startsMonth =
-                            local &&
-                            month == null &&
-                            _order == RecordOrder.newest &&
-                            (previous?.year != date.year ||
-                                previous?.month != date.month);
+                            groupByMonth && !sharesMonth(index - 1, date);
                         final tile = RecordTile.compact(
                           key: ValueKey(record.id),
                           record: record,
-                          shortDate:
-                              local &&
-                              month == null &&
-                              _order == RecordOrder.newest,
+                          firstInGroup: index == 0 || startsMonth,
+                          lastInGroup:
+                              index == visible.length - 1 ||
+                              (groupByMonth && !sharesMonth(index + 1, date)),
+                          shortDate: groupByMonth,
                           showEvent: month != null,
                           relationshipLabel:
                               person?.relationship?.relationshipType,
@@ -437,7 +436,10 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _monthHeading(DateFormat('yyyy년 M월').format(date)),
+                            _monthHeading(
+                              DateFormat('yyyy년 M월').format(date),
+                              first: index == 0,
+                            ),
                             tile,
                           ],
                         );
@@ -478,7 +480,39 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
     );
   }
 
-  Widget _monthHeading(String label, {bool skeleton = false}) {
+  Widget _summary(BuildContext context, RecordResults result) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Wrap(
+      key: const ValueKey('record-summary'),
+      spacing: LeeeoSpace.xs,
+      runSpacing: LeeeoSpace.xs,
+      children: [
+        Text('${result.items.length}건', style: style),
+        for (final text in [
+          if (_selected != 'income') '보냄 ${formatKRW(result.sent)}',
+          if (_selected != 'expense') '받음 ${formatKRW(result.received)}',
+        ])
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(child: Text('·', style: style)),
+              const SizedBox(width: LeeeoSpace.xs),
+              Flexible(child: Text(text, style: style, softWrap: false)),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _monthHeading(
+    String label, {
+    required bool first,
+    bool skeleton = false,
+  }) {
     final theme = Theme.of(context);
     final text = Text(
       label,
@@ -488,7 +522,10 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: LeeeoSpace.sm),
+      padding: EdgeInsets.only(
+        top: first ? LeeeoSpace.sm : LeeeoSpace.md,
+        bottom: LeeeoSpace.sm,
+      ),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: skeleton
@@ -507,8 +544,10 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
     final theme = Theme.of(context);
     final placeholder = SkeletonLine(
       sizingText: Text(
-        local ? '결과 0건 · 합계 0원' : '기록 00건',
+        local ? '00건 · 보냄 00,000원' : '기록 00건',
         style: theme.textTheme.bodySmall,
+        maxLines: 1,
+        softWrap: false,
       ),
     );
     return Column(

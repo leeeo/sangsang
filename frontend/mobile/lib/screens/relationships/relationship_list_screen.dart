@@ -206,6 +206,8 @@ class _RelationshipListScreenState extends State<RelationshipListScreen> {
                         return CompactPersonRow(
                           key: ValueKey('person-$id'),
                           person: person,
+                          firstInGroup: index == 0,
+                          lastInGroup: index == people.length - 1,
                           onOpen: () => _openPerson(person),
                         );
                       },

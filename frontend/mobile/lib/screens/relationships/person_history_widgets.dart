@@ -4,6 +4,7 @@ import 'package:leeeo_app_core/leeeo_app_core.dart';
 import '../../core/app_theme.dart';
 import '../../models/person_history.dart';
 import '../../widgets/amount_text.dart';
+import '../../widgets/ledger_group_row.dart';
 
 String? personRelationLabel(String? value) =>
     const {
@@ -19,11 +20,15 @@ String? personRelationLabel(String? value) =>
 class CompactPersonRow extends StatelessWidget {
   final PersonHistory person;
   final VoidCallback onOpen;
+  final bool firstInGroup;
+  final bool lastInGroup;
 
   const CompactPersonRow({
     super.key,
     required this.person,
     required this.onOpen,
+    required this.firstInGroup,
+    required this.lastInGroup,
   });
 
   @override
@@ -34,98 +39,130 @@ class CompactPersonRow extends StatelessWidget {
       color: colors.onSurfaceVariant,
     );
     final date = person.lastExchange;
-    final relation = personRelationLabel(person.relationship?.relationshipType);
+    final relation =
+        personRelationLabel(person.relationship?.relationshipType) ??
+        (person.relationship == null ? '기록에만 있는 이름' : '');
     final number = person.sameNameNumber;
 
     Widget total(bool sent) {
       final amount = sent ? person.sent : person.received;
-      return Wrap(
-        spacing: LeeeoSpace.xs,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
           ExcludeSemantics(child: Text(sent ? '보낸' : '받은', style: secondary)),
-          AmountText(
-            amount: amount,
-            isExpense: sent,
-            fontSize: LeeeoType.small,
-            fontWeight: amount == 0 ? FontWeight.w400 : FontWeight.w600,
-            quiet: amount == 0,
+          const SizedBox(width: LeeeoSpace.xs),
+          Expanded(
+            child: AmountText(
+              amount: amount,
+              isExpense: sent,
+              fontSize: LeeeoType.small,
+              fontWeight: amount == 0 ? FontWeight.w400 : FontWeight.w600,
+              quiet: amount == 0,
+            ),
           ),
         ],
       );
     }
 
-    return Material(
-      color: colors.surface,
-      child: Ink(
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+    final name = Text(
+      person.displayName,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontSize: LeeeoType.body,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    final dateLabel = date == null
+        ? '기록 없음'
+        : DateFormat('yyyy.MM.dd').format(date);
+    final recent = Semantics(
+      label: date == null ? '최근 기록 없음' : '최근 기록 $dateLabel',
+      excludeSemantics: true,
+      child: Text(dateLabel, style: secondary),
+    );
+    final chevron = Icon(
+      Icons.chevron_right,
+      color: colors.onSurfaceVariant,
+      size: LeeeoSpace.lg,
+    );
+
+    return LedgerGroupRow(
+      first: firstInGroup,
+      last: lastInGroup,
+      onTap: onOpen,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: LeeeoSpace.md,
+          vertical: LeeeoSpace.sm,
         ),
-        child: Semantics(
-          button: true,
-          child: InkWell(
-            onTap: onOpen,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: LeeeoSpace.touch),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: LeeeoSpace.md,
-                  vertical: LeeeoSpace.sm,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            person.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium,
-                          ),
-                        ),
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            const minimumColumnWidth = 12 * LeeeoSpace.md;
+            final scale =
+                MediaQuery.textScalerOf(context).scale(LeeeoType.small) /
+                LeeeoType.small;
+            final stack =
+                bounds.maxWidth <
+                2 * minimumColumnWidth * scale + LeeeoSpace.md;
+            final relationText = Text(
+              relation,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: secondary,
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (stack) ...[
+                  Row(
+                    children: [
+                      Expanded(child: name),
+                      chevron,
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Expanded(child: relationText),
+                      const SizedBox(width: LeeeoSpace.sm),
+                      recent,
+                    ],
+                  ),
+                ] else
+                  Row(
+                    children: [
+                      Expanded(child: name),
+                      if (relation.isNotEmpty) ...[
                         const SizedBox(width: LeeeoSpace.sm),
-                        Semantics(
-                          label: date == null
-                              ? '최근 기록 없음'
-                              : '최근 기록 ${DateFormat('yyyy.MM.dd').format(date)}',
-                          excludeSemantics: true,
-                          child: Text(
-                            date == null
-                                ? '기록 없음'
-                                : DateFormat('yyyy.MM.dd').format(date),
-                            style: secondary,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: bounds.maxWidth / 4,
                           ),
-                        ),
-                        const SizedBox(width: LeeeoSpace.xs),
-                        Icon(
-                          Icons.chevron_right,
-                          color: colors.onSurfaceVariant,
-                          size: LeeeoSpace.lg,
+                          child: relationText,
                         ),
                       ],
-                    ),
-                    Wrap(
-                      spacing: LeeeoSpace.md,
-                      runSpacing: LeeeoSpace.xs,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (relation != null && relation.isNotEmpty)
-                          Text(relation, style: secondary)
-                        else if (person.relationship == null)
-                          Text('기록에만 있는 이름', style: secondary),
-                        total(true),
-                        total(false),
-                      ],
-                    ),
-                    if (number != null)
-                      Text('같은 이름의 사람 $number', style: secondary),
-                  ],
-                ),
-              ),
-            ),
-          ),
+                      const SizedBox(width: LeeeoSpace.sm),
+                      recent,
+                      const SizedBox(width: LeeeoSpace.xs),
+                      chevron,
+                    ],
+                  ),
+                if (stack) ...[
+                  total(true),
+                  total(false),
+                ] else
+                  Row(
+                    children: [
+                      Expanded(child: total(true)),
+                      const SizedBox(width: LeeeoSpace.md),
+                      Expanded(child: total(false)),
+                    ],
+                  ),
+                if (number != null) Text('같은 이름의 사람 $number', style: secondary),
+              ],
+            );
+          },
         ),
       ),
     );

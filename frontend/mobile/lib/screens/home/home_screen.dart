@@ -32,7 +32,8 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _markSize = 24.0;
   static const _markGap = 8.0;
 
-  String? _loadError;
+  String? _monthLoadError;
+  String? _recentLoadError;
   @override
   void initState() {
     super.initState();
@@ -52,20 +53,31 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _refresh() async {
-    if (!mounted) return;
+    if (mounted) await Future.wait([_loadMonth(), _loadRecent()]);
+  }
+
+  Future<void> _loadMonth() async {
     final now = DateTime.now();
-    setState(() => _loadError = null);
+    setState(() => _monthLoadError = null);
+    try {
+      await context.read<AnalyticsProvider>().fetchSummary(
+        year: now.year,
+        month: now.month,
+      );
+    } catch (_) {
+      if (mounted) setState(() => _monthLoadError = '이 달의 기록을 불러오지 못했어요.');
+    }
+  }
+
+  Future<void> _loadRecent() async {
+    setState(() => _recentLoadError = null);
     try {
       await Future.wait([
-        context.read<AnalyticsProvider>().fetchSummary(
-          year: now.year,
-          month: now.month,
-        ),
         context.read<TransactionProvider>().fetchTransactions(limit: 5),
         context.read<CategoryProvider>().fetchCategories(),
       ]);
     } catch (_) {
-      if (mounted) setState(() => _loadError = '분류 정보를 불러오지 못했어요. 다시 시도해 주세요.');
+      if (mounted) setState(() => _recentLoadError = '최근 기록과 분류를 불러오지 못했어요.');
     }
   }
 
@@ -84,9 +96,20 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = context.watch<AuthProvider>().user;
     final analytics = context.watch<AnalyticsProvider>();
     final records = context.watch<TransactionProvider>();
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final monthError = analytics.isLoading
+        ? null
+        : _monthLoadError ?? analytics.summaryError;
+    final recentError = records.isLoading
+        ? null
+        : _recentLoadError ?? records.error;
+    final bothFailed = monthError != null && recentError != null;
     final greeting = '${user?.displayName ?? '나'}님의';
-    final greetingStyle = Theme.of(context).textTheme.headlineSmall?.copyWith(
+    final greetingStyle = theme.textTheme.headlineSmall?.copyWith(
+      fontWeight: FontWeight.w700,
+    );
+    final headingStyle = theme.textTheme.titleMedium?.copyWith(
       fontWeight: FontWeight.w700,
     );
     return Scaffold(
@@ -155,149 +178,188 @@ class _HomeScreenState extends State<HomeScreen> {
       body: PageBody(
         child: RefreshIndicator(
           onRefresh: _refresh,
-          child: ListView(
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(
-              20,
-              LeeeoSpace.md,
-              20,
-              LeeeoSpace.xxl,
-            ),
-            children: [
-              if (kIsWeb) const InAppBrowserNotice(),
-              Semantics(
-                header: true,
-                label: '$greeting 마음 기록',
-                excludeSemantics: true,
-                child: Wrap(
-                  spacing: LeeeoSpace.sm,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, LeeeoSpace.md, 20, 0),
+                sliver: SliverList.list(
                   children: [
-                    Text(greeting, style: greetingStyle),
-                    Text('마음 기록', style: greetingStyle),
+                    if (kIsWeb) const InAppBrowserNotice(),
+                    Semantics(
+                      header: true,
+                      label: '$greeting 마음 기록',
+                      excludeSemantics: true,
+                      child: Wrap(
+                        spacing: LeeeoSpace.sm,
+                        children: [
+                          Text(greeting, style: greetingStyle),
+                          Text('마음 기록', style: greetingStyle),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: LeeeoSpace.md),
+                    FilledButton.icon(
+                      key: const ValueKey('home-add-record'),
+                      onPressed: _addRecord,
+                      icon: const Icon(Icons.add),
+                      label: const Text('경조사비 기록'),
+                    ),
+                    const SizedBox(height: LeeeoSpace.md),
+                    if (bothFailed)
+                      AppErrorState(
+                        key: const ValueKey('home-combined-error'),
+                        message: '이번 달과 최근 기록을 불러오지 못했어요.',
+                        onRetry: _refresh,
+                      ),
+                    Row(
+                      key: const ValueKey('home-month-heading'),
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              DateFormat('yyyy년 M월').format(DateTime.now()),
+                              style: headingStyle,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pushReplacementNamed(
+                            context,
+                            '/analytics',
+                          ),
+                          child: const Text('월별 보기'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: LeeeoSpace.xs),
+                    if (!bothFailed && analytics.isLoading)
+                      MonthTotals(
+                        summary: null,
+                        onReturn: _refresh,
+                        compact: true,
+                      )
+                    else if (!bothFailed && monthError != null)
+                      AppErrorState(
+                        key: const ValueKey('home-month-error'),
+                        message: monthError,
+                        onRetry: _loadMonth,
+                      )
+                    else if (!bothFailed && analytics.summary != null)
+                      MonthTotals(
+                        summary: analytics.summary!,
+                        onReturn: _refresh,
+                        compact: true,
+                      ),
+                    if (!bothFailed) const SizedBox(height: LeeeoSpace.md),
+                    Row(
+                      key: const ValueKey('home-recent-heading'),
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text('최근 주고받은 마음', style: headingStyle),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pushReplacementNamed(
+                            context,
+                            '/transactions',
+                          ),
+                          child: const Text('전체 보기'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: LeeeoSpace.xs),
+                    if (!bothFailed && records.isLoading)
+                      const Center(child: CircularProgressIndicator())
+                    else if (!bothFailed && recentError != null)
+                      AppErrorState(
+                        key: const ValueKey('home-recent-error'),
+                        message: recentError,
+                        onRetry: _loadRecent,
+                      )
+                    else if (!bothFailed && records.items.isEmpty)
+                      const Card(
+                        child: AppEmptyState(
+                          icon: Icons.volunteer_activism_outlined,
+                          title: '첫 마음을 남겨보세요',
+                          message:
+                              '주고받은 사람과 경조사를 기록하면\n'
+                              '다음에 챙길 때 꺼내볼 수 있어요.',
+                        ),
+                      ),
                   ],
                 ),
               ),
-              const SizedBox(height: LeeeoSpace.md),
-              FilledButton.icon(
-                key: const ValueKey('home-add-record'),
-                onPressed: _addRecord,
-                icon: const Icon(Icons.add),
-                label: const Text('경조사비 기록'),
-              ),
-              const SizedBox(height: LeeeoSpace.md),
-              Row(
-                key: const ValueKey('home-month-heading'),
-                children: [
-                  Expanded(
-                    child: Text(
-                      DateFormat('yyyy년 M월').format(DateTime.now()),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () =>
-                        Navigator.pushReplacementNamed(context, '/analytics'),
-                    child: const Text('월별 보기'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: LeeeoSpace.xs),
-              if (analytics.isLoading)
-                MonthTotals(summary: null, onReturn: _refresh, compact: true)
-              else if (analytics.summaryError != null)
-                AppErrorState(
-                  message: analytics.summaryError!,
-                  onRetry: _refresh,
-                )
-              else if (analytics.summary != null)
-                MonthTotals(
-                  summary: analytics.summary!,
-                  onReturn: _refresh,
-                  compact: true,
-                ),
-              const SizedBox(height: LeeeoSpace.md),
-              Row(
-                key: const ValueKey('home-recent-heading'),
-                children: [
-                  Expanded(
-                    child: Text(
-                      '최근 주고받은 마음',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pushReplacementNamed(
-                      context,
-                      '/transactions',
-                    ),
-                    child: const Text('전체 보기'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: LeeeoSpace.xs),
-              if (_loadError != null)
-                AppErrorState(message: _loadError!, onRetry: _refresh)
-              else if (records.isLoading)
-                const Center(child: CircularProgressIndicator())
-              else if (records.error != null)
-                AppErrorState(message: records.error!, onRetry: _refresh)
-              else if (records.items.isEmpty)
-                const Card(
-                  child: AppEmptyState(
-                    icon: Icons.volunteer_activism_outlined,
-                    title: '첫 마음을 남겨보세요',
-                    message:
-                        '주고받은 사람과 경조사를 기록하면\n'
-                        '다음에 챙길 때 꺼내볼 수 있어요.',
-                  ),
-                )
-              else
-                for (final record in records.items)
-                  RecordTile.compact(
-                    key: ValueKey('home-record-${record.id}'),
-                    record: record,
-                  ),
-              if (AppConfig.isLocal) ...[
-                const SizedBox(height: LeeeoSpace.xl),
-                Card(
-                  child: ListTile(
-                    key: const ValueKey('home-reception'),
-                    leading: const Icon(Icons.edit_note),
-                    title: const Text('축의대 모드'),
-                    subtitle: const Text('예식 당일 · 봉투 번호와 식권 장부'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () async {
-                      await Navigator.pushNamed(context, '/reception');
-                      if (mounted) await _refresh();
+              if (recentError == null &&
+                  !records.isLoading &&
+                  records.items.isNotEmpty)
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  sliver: SliverList.builder(
+                    itemCount: records.items.length,
+                    itemBuilder: (_, index) {
+                      final record = records.items[index];
+                      return RecordTile.compact(
+                        key: ValueKey('home-record-${record.id}'),
+                        record: record,
+                        firstInGroup: index == 0,
+                        lastInGroup: index == records.items.length - 1,
+                      );
                     },
                   ),
                 ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    key: const ValueKey('home-backup-reminder'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: scheme.onSurfaceVariant,
-                    ),
-                    onPressed: _openBackup,
-                    child: const Text('이 기기에만 저장 · 백업 및 복원'),
-                  ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, LeeeoSpace.xxl),
+                sliver: SliverList.list(
+                  children: [
+                    if (AppConfig.isLocal) ...[
+                      const SizedBox(height: LeeeoSpace.xl),
+                      Card(
+                        child: ListTile(
+                          key: const ValueKey('home-reception'),
+                          leading: const Icon(Icons.edit_note),
+                          title: const Text('축의대 모드'),
+                          subtitle: const Text('예식 당일 · 봉투 번호와 식권 장부'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () async {
+                            await Navigator.pushNamed(context, '/reception');
+                            if (mounted) await _refresh();
+                          },
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          key: const ValueKey('home-backup-reminder'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: scheme.onSurfaceVariant,
+                          ),
+                          onPressed: _openBackup,
+                          child: const Text('이 기기에만 저장 · 백업 및 복원'),
+                        ),
+                      ),
+                    ],
+                    if (kIsWeb && AppConfig.isLocal) ...[
+                      const SizedBox(height: 16),
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.mail_outline),
+                          title: const Text('모바일 청첩장'),
+                          subtitle: const Text('예식 링크 만들기 · 로컬 하객 명단과 감사 인사'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () =>
+                              Navigator.pushNamed(context, '/invitation'),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const AndroidAppCard(),
+                    ],
+                  ],
                 ),
-              ],
-              if (kIsWeb && AppConfig.isLocal) ...[
-                const SizedBox(height: 16),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.mail_outline),
-                    title: const Text('모바일 청첩장'),
-                    subtitle: const Text('예식 링크 만들기 · 로컬 하객 명단과 감사 인사'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.pushNamed(context, '/invitation'),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const AndroidAppCard(),
-              ],
+              ),
             ],
           ),
         ),

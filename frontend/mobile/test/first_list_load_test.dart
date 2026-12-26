@@ -141,8 +141,8 @@ void main() {
           }
 
           expect(records.requestedLimit, -1);
-            expect(find.textContaining('결과 5건'), findsNothing);
-            expect(find.textContaining('결과 8건'), findsNothing);
+            expect(find.text('5건'), findsNothing);
+            expect(find.text('8건'), findsNothing);
           await tester.pump(const Duration(milliseconds: 299));
           expect(find.byType(CircularProgressIndicator), findsNothing);
           final pending = [
@@ -179,7 +179,7 @@ void main() {
           );
           expect(tester.binding.hasScheduledFrame, isFalse);
           if (warm) await tester.pump(const Duration(milliseconds: 3650));
-          expect(find.textContaining('결과 5건'), findsNothing);
+          expect(find.text('5건'), findsNothing);
           expect(find.byKey(const ValueKey('sample-0')), findsNothing);
           final status = find.bySemanticsLabel('기록을 불러오는 중');
           expect(status, findsOneWidget);
@@ -227,7 +227,9 @@ void main() {
           records.response.complete();
           await tester.pumpAndSettle();
           expect(find.text('예시 기록 0'), findsOneWidget);
-          expect(find.text('결과 8건 · 합계 400,000원'), findsOneWidget);
+          expect(find.text('8건'), findsOneWidget);
+          expect(find.text('보냄 400,000원'), findsOneWidget);
+          expect(find.text('받음 0원'), findsOneWidget);
           expect(status, findsNothing);
           for (var i = 0; i < slots.length; i++) {
             final result = tester.getRect(find.byKey(ValueKey('sample-$i')));

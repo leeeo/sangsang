@@ -6,6 +6,7 @@ import '../core/app_theme.dart';
 import '../models/transaction.dart';
 import '../providers/category_provider.dart';
 import 'amount_text.dart';
+import 'ledger_group_row.dart';
 
 class RecordTile extends StatelessWidget {
   final Transaction? _record;
@@ -13,6 +14,8 @@ class RecordTile extends StatelessWidget {
   final int? sameNameNumber;
   final bool compact;
   final bool shortDate;
+  final bool firstInGroup;
+  final bool lastInGroup;
   final bool showEvent;
   final String? relationshipLabel;
   final VoidCallback? onOpenPerson;
@@ -27,7 +30,9 @@ class RecordTile extends StatelessWidget {
     this.onOpenPerson,
   }) : _record = record,
        compact = false,
-       shortDate = false;
+       shortDate = false,
+       firstInGroup = true,
+       lastInGroup = true;
 
   const RecordTile.compact({
     super.key,
@@ -38,18 +43,23 @@ class RecordTile extends StatelessWidget {
     this.relationshipLabel,
     this.onOpenPerson,
     this.shortDate = false,
+    required this.firstInGroup,
+    required this.lastInGroup,
   }) : _record = record,
        compact = true;
 
-  const RecordTile.skeleton({super.key})
-    : _record = null,
-      onDelete = null,
-      sameNameNumber = null,
-      showEvent = false,
-      relationshipLabel = null,
-      onOpenPerson = null,
-      compact = true,
-      shortDate = true;
+  const RecordTile.skeleton({
+    super.key,
+    required this.firstInGroup,
+    required this.lastInGroup,
+  }) : _record = null,
+       onDelete = null,
+       sameNameNumber = null,
+       showEvent = false,
+       relationshipLabel = null,
+       onOpenPerson = null,
+       compact = true,
+       shortDate = true;
 
   static IconData eventIcon(String? type) => switch (type) {
     'wedding' => Icons.favorite_outline,
@@ -275,7 +285,6 @@ class RecordTile extends StatelessWidget {
     required Widget direction,
     VoidCallback? details,
   }) {
-    final colors = Theme.of(context).colorScheme;
     final content = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: LeeeoSpace.md,
@@ -319,22 +328,11 @@ class RecordTile extends StatelessWidget {
         ],
       ),
     );
-    return Material(
-      color: colors.surface,
-      child: Ink(
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.outlineVariant)),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: LeeeoSpace.touch),
-          child: details == null
-              ? ExcludeSemantics(child: content)
-              : Semantics(
-                  button: true,
-                  child: InkWell(onTap: details, child: content),
-                ),
-        ),
-      ),
+    return LedgerGroupRow(
+      first: firstInGroup,
+      last: lastInGroup,
+      onTap: details,
+      child: content,
     );
   }
 
