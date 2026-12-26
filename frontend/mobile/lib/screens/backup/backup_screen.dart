@@ -224,7 +224,7 @@ class _BackupScreenState extends State<BackupScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('새로 추가: ${preview.added}건'),
-            Text('같은 ID 덮어쓰기: ${preview.overwritten}건'),
+            Text('이미 있는 기록 덮어쓰기: ${preview.overwritten}건'),
             const SizedBox(height: LeeeoSpace.sm),
             const WordWrapText('파일에 없는 기존 기록은 그대로 남아요.'),
             const SizedBox(height: LeeeoSpace.sm),
@@ -236,7 +236,7 @@ class _BackupScreenState extends State<BackupScreen> {
               const Text('프로필 이름은 그대로예요.'),
             if (preview.overwritten > 0) ...[
               const SizedBox(height: LeeeoSpace.sm),
-              const WordWrapText('같은 ID의 기록은 파일 내용으로 바뀌어요.'),
+              const WordWrapText('파일에 같은 기록이 있으면 파일에 저장된 내용으로 덮어써요.'),
             ],
           ],
         ),

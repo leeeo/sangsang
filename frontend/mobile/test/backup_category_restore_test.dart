@@ -87,7 +87,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('새로 추가: 2건'), findsOneWidget);
-    expect(find.text('같은 ID 덮어쓰기: 0건'), findsOneWidget);
+    expect(find.text('이미 있는 기록 덮어쓰기: 0건'), findsOneWidget);
     expect(find.text('현재 프로필: 가상 장부'), findsOneWidget);
     expect(find.text('파일 프로필: 없음'), findsOneWidget);
     expect(find.bySemanticsLabel('파일에 없는 기존 기록은 그대로 남아요.'), findsOneWidget);
@@ -98,13 +98,14 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  for (final (sameId, rename) in [
-    (true, false),
-    (false, true),
-    (false, false),
+  for (final (sameId, rename, amount) in [
+    (true, false, 20000),
+    (true, false, 10000),
+    (false, true, 10000),
+    (false, false, 10000),
   ]) {
     testWidgets(
-      'restore warning follows same ID=$sameId and renamed profile=$rename',
+      'restore warning follows same ID=$sameId and renamed profile=$rename (amount=$amount)',
       (tester) async {
         sqfliteFfiInit();
         final factory = databaseFactoryOrNull;
@@ -145,9 +146,9 @@ void main() {
                 'id': original['id'],
                 'category_id': 'sys-01',
                 'type': 'expense',
-                'amount': 20000,
+                'amount': amount,
                 'transaction_date': date,
-                'created_at': date,
+                'created_at': original['created_at'],
               },
           ],
         });
@@ -158,7 +159,11 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('새로 추가: 0건'), findsOneWidget);
-        expect(find.text('같은 ID 덮어쓰기: ${sameId ? 1 : 0}건'), findsOneWidget);
+        expect(find.text('이미 있는 기록 덮어쓰기: ${sameId ? 1 : 0}건'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('파일에 같은 기록이 있으면 파일에 저장된 내용으로 덮어써요.'),
+          sameId ? findsOneWidget : findsNothing,
+        );
         expect(
           find.text('파일 프로필: ${rename ? '파일 가상 장부' : '현재 가상 장부'}'),
           findsOneWidget,
