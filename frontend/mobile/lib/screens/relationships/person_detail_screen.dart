@@ -112,6 +112,11 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                             PersonIdentity(_person),
                             const SizedBox(height: 16),
                             PersonTotals(_person),
+                            const SizedBox(height: 8),
+                            Text(
+                              '답례 표시는 참고만 하세요. 금액을 맞출 필요는 없어요.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                             if (_person.sameNameNumber != null) ...[
                               const SizedBox(height: 8),
                               const Text('이 이름으로 새로 남긴 기록은 별도로 모여요.'),

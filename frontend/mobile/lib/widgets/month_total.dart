@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:leeeo_app_core/leeeo_app_core.dart';
 
 import '../core/app_theme.dart';
 import '../models/analytics.dart';
@@ -9,6 +10,7 @@ import 'delayed_spinner.dart';
 class MonthTotals extends StatelessWidget {
   final AnalyticsSummary? summary;
   final VoidCallback onReturn;
+  final bool compact;
 
   /// 주면 실제 장부 목록으로 이동하는 대신 이것을 부른다(연습용 장부).
   final void Function(bool sent)? onOpen;
@@ -18,11 +20,20 @@ class MonthTotals extends StatelessWidget {
     required this.summary,
     required this.onReturn,
     this.onOpen,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
+      final theme = Theme.of(context);
+      final amountStyle = theme.textTheme.headlineSmall?.copyWith(
+        fontSize: compact ? LeeeoType.headingSmall : null,
+        fontWeight: FontWeight.w700,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+      final inset = compact ? LeeeoSpace.md : LeeeoSpace.lg;
+      final gap = compact ? LeeeoSpace.sm : LeeeoSpace.md;
       Widget card(bool sent) {
         final value = summary;
         final people = sent ? value?.sentPeople : value?.receivedPeople;
@@ -31,7 +42,6 @@ class MonthTotals extends StatelessWidget {
             ? AppColors.sentOf(context)
             : AppColors.receivedOf(context);
         final count = sent ? value?.expenseCount : value?.incomeCount;
-        final theme = Theme.of(context);
         final caption = theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         );
@@ -52,7 +62,7 @@ class MonthTotals extends StatelessWidget {
                 if (context.mounted) onReturn();
               };
         final content = Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(inset),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -63,7 +73,7 @@ class MonthTotals extends StatelessWidget {
                     size: 16,
                     color: color,
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: LeeeoSpace.sm),
                   Expanded(
                     child: Text(
                       label,
@@ -73,7 +83,7 @@ class MonthTotals extends StatelessWidget {
                   if (open != null) const Icon(Icons.chevron_right, size: 16),
                 ],
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: compact ? LeeeoSpace.xs : LeeeoSpace.sm),
               if (value == null)
                 const Row(
                   children: [Text('—'), SizedBox(width: 12), DelayedSpinner()],
@@ -81,17 +91,14 @@ class MonthTotals extends StatelessWidget {
               else
                 Text(
                   formatKRW(sent ? value.expense : value.income),
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  style: amountStyle,
                 ),
               Text(switch (count) {
                 null => '불러오는 중',
                 0 => '아직 기록이 없어요.',
                 _ => '$count건의 마음',
               }, style: caption),
-              if (people != null && count != 0) ...[
+              if (!compact && people != null && count != 0) ...[
                 const SizedBox(height: 8),
                 for (final item in people.preview)
                   Padding(
@@ -144,13 +151,51 @@ class MonthTotals extends StatelessWidget {
       final scale = MediaQuery.textScalerOf(context).scale(1);
       final populated =
           (summary?.incomeCount ?? 0) + (summary?.expenseCount ?? 0) > 0;
-      return bounds.maxWidth < (populated ? 500 : 340) * scale
-          ? Column(children: [received, const SizedBox(height: 12), sent])
+      final cardTextWidth = (bounds.maxWidth - gap) / 2 - 2 * inset;
+      double textWidth(String text, TextStyle? style) {
+        final painter = TextPainter(
+          text: TextSpan(text: text, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          locale: Localizations.maybeLocaleOf(context),
+          maxLines: 1,
+        )..layout();
+        final width = painter.width;
+        painter.dispose();
+        return width;
+      }
+
+      final value = summary;
+      final fits = compact
+          ? ['받은 마음', '보낸 마음'].every(
+                  (label) =>
+                      textWidth(label, theme.textTheme.labelLarge) +
+                          LeeeoSpace.lg +
+                          LeeeoSpace.sm +
+                          (value == null ? 0 : LeeeoSpace.lg) <=
+                      cardTextWidth,
+                ) &&
+                (value == null ||
+                    [value.income, value.expense].every(
+                      (amount) =>
+                          textWidth(formatKRW(amount), amountStyle) <=
+                          cardTextWidth,
+                    ))
+          : bounds.maxWidth >= (populated ? 500 : 340) * scale;
+      return !fits
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                received,
+                SizedBox(height: gap),
+                sent,
+              ],
+            )
           : Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: received),
-                const SizedBox(width: 12),
+                SizedBox(width: gap),
                 Expanded(child: sent),
               ],
             );

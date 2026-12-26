@@ -301,7 +301,10 @@ void main() {
     ));
     expect(tester.widget<TextFormField>(_key('record-person')).controller!.text,
         '김민수');
-    expect(tester.widget<ChoiceChip>(_key('record-direction-income')).selected,
+    expect(tester.widget<ChoiceChip>(find.descendant(
+      of: _key('record-direction-income'),
+      matching: find.byType(ChoiceChip),
+    )).selected,
         isTrue);
     await _selectCategory(tester, 'received');
     expect(_field(tester, 'record-category').value, 'received');
@@ -445,7 +448,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(_key('person-minsu'), findsNothing);
     expect(_key('person-jieun'), findsOneWidget);
-    await _tap(tester, _key('person-record-jieun'));
+    await _tap(tester, _key('person-jieun'));
+    await tester.pumpAndSettle();
+    await _tap(tester, _key('person-detail-record'));
     await tester.pumpAndSettle();
     expect(tester.widget<TextFormField>(_key('record-person')).controller!.text,
         '이지은');

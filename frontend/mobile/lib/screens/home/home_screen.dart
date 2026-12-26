@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:leeeo_ads/leeeo_ads.dart';
+import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_config.dart';
 import '../../data/event_reminders.dart';
@@ -84,6 +85,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final analytics = context.watch<AnalyticsProvider>();
     final records = context.watch<TransactionProvider>();
     final scheme = Theme.of(context).colorScheme;
+    final greeting = '${user?.displayName ?? '나'}님의';
+    final greetingStyle = Theme.of(context).textTheme.headlineSmall?.copyWith(
+      fontWeight: FontWeight.w700,
+    );
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -152,58 +157,41 @@ class _HomeScreenState extends State<HomeScreen> {
           onRefresh: _refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            padding: const EdgeInsets.fromLTRB(
+              20,
+              LeeeoSpace.md,
+              20,
+              LeeeoSpace.xxl,
+            ),
             children: [
               if (kIsWeb) const InAppBrowserNotice(),
-              Text(
-                '${user?.displayName ?? '나'}님의 마음 기록',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+              Semantics(
+                header: true,
+                label: '$greeting 마음 기록',
+                excludeSemantics: true,
+                child: Wrap(
+                  spacing: LeeeoSpace.sm,
+                  children: [
+                    Text(greeting, style: greetingStyle),
+                    Text('마음 기록', style: greetingStyle),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                '챙겨준 마음도, 전한 마음도 잊지 않도록.',
-                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 16),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: LeeeoSpace.md),
               FilledButton.icon(
                 key: const ValueKey('home-add-record'),
                 onPressed: _addRecord,
                 icon: const Icon(Icons.add),
                 label: const Text('경조사비 기록'),
               ),
-              if (AppConfig.isLocal)
-                TextButton(
-                  onPressed: _openBackup,
-                  child: const Text(
-                    '이 기기에만 저장 · JSON으로 백업하고 복원',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              const SizedBox(height: 24),
-              if (AppConfig.isLocal)
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.edit_note),
-                    title: const Text('축의대 모드'),
-                    subtitle: const Text('예식 당일 · 봉투 번호와 식권 장부'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () async {
-                      await Navigator.pushNamed(context, '/reception');
-                      if (mounted) await _refresh();
-                    },
-                  ),
-                ),
+              const SizedBox(height: LeeeoSpace.md),
               Row(
+                key: const ValueKey('home-month-heading'),
                 children: [
                   Expanded(
                     child: Text(
                       DateFormat('yyyy년 M월').format(DateTime.now()),
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
                   TextButton(
@@ -213,26 +201,28 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: LeeeoSpace.xs),
               if (analytics.isLoading)
-                MonthTotals(summary: null, onReturn: _refresh)
+                MonthTotals(summary: null, onReturn: _refresh, compact: true)
               else if (analytics.summaryError != null)
                 AppErrorState(
                   message: analytics.summaryError!,
                   onRetry: _refresh,
                 )
               else if (analytics.summary != null)
-                MonthTotals(summary: analytics.summary!, onReturn: _refresh),
-              const SizedBox(height: 24),
+                MonthTotals(
+                  summary: analytics.summary!,
+                  onReturn: _refresh,
+                  compact: true,
+                ),
+              const SizedBox(height: LeeeoSpace.md),
               Row(
+                key: const ValueKey('home-recent-heading'),
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       '최근 주고받은 마음',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
                   TextButton(
@@ -244,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: LeeeoSpace.xs),
               if (_loadError != null)
                 AppErrorState(message: _loadError!, onRetry: _refresh)
               else if (records.isLoading)
@@ -262,7 +252,38 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 )
               else
-                ...records.items.map((record) => RecordTile(record: record)),
+                for (final record in records.items)
+                  RecordTile.compact(
+                    key: ValueKey('home-record-${record.id}'),
+                    record: record,
+                  ),
+              if (AppConfig.isLocal) ...[
+                const SizedBox(height: LeeeoSpace.xl),
+                Card(
+                  child: ListTile(
+                    key: const ValueKey('home-reception'),
+                    leading: const Icon(Icons.edit_note),
+                    title: const Text('축의대 모드'),
+                    subtitle: const Text('예식 당일 · 봉투 번호와 식권 장부'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      await Navigator.pushNamed(context, '/reception');
+                      if (mounted) await _refresh();
+                    },
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    key: const ValueKey('home-backup-reminder'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: scheme.onSurfaceVariant,
+                    ),
+                    onPressed: _openBackup,
+                    child: const Text('이 기기에만 저장 · 백업 및 복원'),
+                  ),
+                ),
+              ],
               if (kIsWeb && AppConfig.isLocal) ...[
                 const SizedBox(height: 16),
                 Card(

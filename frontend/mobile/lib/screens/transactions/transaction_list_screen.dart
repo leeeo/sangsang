@@ -12,7 +12,9 @@ import '../../providers/relationship_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/app_shell.dart';
+import '../../widgets/record_direction_chip.dart';
 import '../../widgets/record_tile.dart';
+import 'record_filters_sheet.dart';
 import 'transaction_form_screen.dart';
 import '../relationships/person_detail_screen.dart';
 
@@ -38,7 +40,6 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
   String? _categoryId;
   DateTimeRange? _period;
   RecordOrder _order = RecordOrder.newest;
-  int _resetVersion = 0;
   bool _firstLoad = true;
 
   @override
@@ -69,17 +70,33 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
     _categoryId = null;
     _period = null;
     _order = RecordOrder.newest;
-    _resetVersion++;
   });
 
-  Future<void> _selectPeriod() async {
-    final picked = await showDateRangePicker(
+  int get _filterCount =>
+      (_categoryId == null ? 0 : 1) +
+      (_period == null ? 0 : 1) +
+      (_order == RecordOrder.newest ? 0 : 1);
+
+  Future<void> _openFilters() async {
+    FocusScope.of(context).unfocus();
+    final categories = context.read<CategoryProvider>().categories;
+    final picked = await showModalBottomSheet<RecordFilters>(
       context: context,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2100, 12, 31),
-      initialDateRange: _period,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => RecordFiltersSheet(
+        initial: (_categoryId, _order, _period),
+        categories: categories,
+      ),
     );
-    if (mounted && picked != null) setState(() => _period = picked);
+    if (mounted && picked != null) {
+      setState(() {
+        _categoryId = picked.$1;
+        _order = picked.$2;
+        _period = picked.$3;
+      });
+    }
   }
 
   Future<void> _reload() async {
@@ -163,8 +180,6 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
         ? null
         : context.watch<RelationshipProvider>();
     final local = AppConfig.isLocal;
-    final categories = context.watch<CategoryProvider>().categories;
-    final dateFormat = DateFormat('yyyy.MM.dd');
     final colors = Theme.of(context).colorScheme;
     final query = RecordQuery(
       name: _name.text,
@@ -210,142 +225,51 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                     prefixIcon: Icon(Icons.search),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: LeeeoSpace.xs),
               ],
               Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children:
-                    const [
-                          ('all', '전체'),
-                          ('expense', '보낸 마음'),
-                          ('income', '받은 마음'),
-                        ]
-                        .map(
-                          (item) => ChoiceChip(
-                            key: ValueKey('filter-${item.$1}'),
-                            label: Text(item.$2),
-                            selected: _selected == item.$1,
-                            onSelected: (_) {
-                              if (_selected == item.$1) return;
-                              setState(() => _selected = item.$1);
-                              if (!local) _reload();
-                            },
-                          ),
-                        )
-                        .toList(),
-              ),
-              if (local) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        key: ValueKey('record-filter-category-$_resetVersion'),
-                        decoration: const InputDecoration(labelText: '장부 분류'),
-                        isExpanded: true,
-                        initialValue: _categoryId ?? '',
-                        items: [
-                          const DropdownMenuItem(
-                            value: '',
-                            child: Text('모든 분류'),
-                          ),
-                          for (final category in categories)
-                            DropdownMenuItem(
-                              value: category.id,
-                              child: Text(
-                                category.displayName,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                        onChanged: (value) => setState(
-                          () => _categoryId = value == '' ? null : value,
+                spacing: LeeeoSpace.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final type in const ['all', 'expense', 'income'])
+                    RecordDirectionChip(
+                      key: ValueKey('filter-$type'),
+                      type: type,
+                      selected: _selected == type,
+                      onSelected: (_) {
+                        if (_selected == type) return;
+                        setState(() => _selected = type);
+                        if (!local) _reload();
+                      },
+                    ),
+                  if (local)
+                    TextButton.icon(
+                      key: const ValueKey('record-filters'),
+                      onPressed: _openFilters,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: LeeeoSpace.sm,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: DropdownButtonFormField<RecordOrder>(
-                        key: ValueKey('record-order-$_resetVersion'),
-                        decoration: const InputDecoration(labelText: '정렬'),
-                        isExpanded: true,
-                        initialValue: _order,
-                        items: const [
-                          DropdownMenuItem(
-                            value: RecordOrder.newest,
-                            child: Text('최근순'),
-                          ),
-                          DropdownMenuItem(
-                            value: RecordOrder.oldest,
-                            child: Text('오래된순'),
-                          ),
-                          DropdownMenuItem(
-                            value: RecordOrder.largest,
-                            child: Text('큰 금액순'),
-                          ),
-                          DropdownMenuItem(
-                            value: RecordOrder.smallest,
-                            child: Text('작은 금액순'),
-                          ),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) setState(() => _order = value);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _selectPeriod,
-                      icon: const Icon(Icons.date_range_outlined),
+                      icon: const Icon(Icons.tune, size: LeeeoSpace.lg),
                       label: Text(
-                        _period == null
-                            ? '기간: 전체'
-                            : '${dateFormat.format(_period!.start)} ~ ${dateFormat.format(_period!.end)}',
+                        _filterCount == 0 ? '필터' : '필터 $_filterCount',
                       ),
                     ),
-                    if (filtered || _order != RecordOrder.newest)
-                      TextButton(onPressed: _reset, child: const Text('초기화')),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 12),
+                ],
+              ),
+              const SizedBox(height: LeeeoSpace.xs),
               if (initialPending)
                 const SizedBox.shrink()
               else if (usable && result != null)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '결과 ${visible.length}건 · 합계 ${formatKRW(result.total)}',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 4,
-                          children: [
-                            Text('보냄 ${formatKRW(result.sent)}'),
-                            Text('받음 ${formatKRW(result.received)}'),
-                          ],
-                        ),
-                        if (visible.any(
-                          (record) =>
-                              result.sameNameNumbers.containsKey(record.id),
-                        )) ...[
-                          const SizedBox(height: 8),
-                          const Text('같은 이름은 날짜·분류·메모로 구분해 보세요.'),
-                        ],
-                      ],
+                Tooltip(
+                  message:
+                      '보냄 ${formatKRW(result.sent)} · 받음 ${formatKRW(result.received)}',
+                  child: Text(
+                    '결과 ${visible.length}건 · 합계 ${formatKRW(result.total)}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 )
@@ -380,7 +304,12 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  padding: const EdgeInsets.fromLTRB(
+                    20,
+                    LeeeoSpace.sm,
+                    20,
+                    LeeeoSpace.sm,
+                  ),
                   sliver: SliverToBoxAdapter(
                     child: initialPending && month == null
                         ? _withPendingTotals(
@@ -401,8 +330,18 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                           opacity: showSkeleton ? 1 : 0,
                           child: AppTheme.recordSkeleton(
                             context,
-                            RecordTile.skeleton(
-                              key: ValueKey('record-skeleton-$index'),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (index == 0 &&
+                                    local &&
+                                    month == null &&
+                                    _order == RecordOrder.newest)
+                                  _monthHeading('0000년 00월', skeleton: true),
+                                RecordTile.skeleton(
+                                  key: ValueKey('record-skeleton-$index'),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -457,10 +396,23 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                       itemBuilder: (_, index) {
                         final record = visible[index];
                         final person = peopleByRecord[record.id];
-                        return RecordTile(
+                        final date = record.transactionDate;
+                        final previous = index == 0
+                            ? null
+                            : visible[index - 1].transactionDate;
+                        final startsMonth =
+                            local &&
+                            month == null &&
+                            _order == RecordOrder.newest &&
+                            (previous?.year != date.year ||
+                                previous?.month != date.month);
+                        final tile = RecordTile.compact(
                           key: ValueKey(record.id),
                           record: record,
-                          reserveListSlots: month == null,
+                          shortDate:
+                              local &&
+                              month == null &&
+                              _order == RecordOrder.newest,
                           showEvent: month != null,
                           relationshipLabel:
                               person?.relationship?.relationshipType,
@@ -480,6 +432,14 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                           onDelete: month != null || _deletingId == record.id
                               ? null
                               : () => _delete(record),
+                        );
+                        if (!startsMonth) return tile;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _monthHeading(DateFormat('yyyy년 M월').format(date)),
+                            tile,
+                          ],
                         );
                       },
                     ),
@@ -518,6 +478,26 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
     );
   }
 
+  Widget _monthHeading(String label, {bool skeleton = false}) {
+    final theme = Theme.of(context);
+    final text = Text(
+      label,
+      style: theme.textTheme.labelLarge?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: LeeeoSpace.sm),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: skeleton
+            ? AppTheme.recordSkeleton(context, SkeletonLine(sizingText: text))
+            : Semantics(header: true, child: text),
+      ),
+    );
+  }
+
   Widget _withPendingTotals(
     Widget filters, {
     required bool visible,
@@ -525,32 +505,12 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
   }) {
     final filterColumn = filters as Column;
     final theme = Theme.of(context);
-    final placeholder = local
-        ? Card(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SkeletonLine(
-                    sizingText: Text(
-                      '결과 0건 · 합계 0원',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Row(
-                    children: [
-                      SkeletonLine(sizingText: Text('보냄 0원')),
-                      SizedBox(width: 12),
-                      SkeletonLine(sizingText: Text('받음 0원')),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          )
-        : const SkeletonLine(sizingText: Text('기록 00건'));
+    final placeholder = SkeletonLine(
+      sizingText: Text(
+        local ? '결과 0건 · 합계 0원' : '기록 00건',
+        style: theme.textTheme.bodySmall,
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

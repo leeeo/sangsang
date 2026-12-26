@@ -11,7 +11,8 @@ class RecordTile extends StatelessWidget {
   final Transaction? _record;
   final VoidCallback? onDelete;
   final int? sameNameNumber;
-  final bool reserveListSlots;
+  final bool compact;
+  final bool shortDate;
   final bool showEvent;
   final String? relationshipLabel;
   final VoidCallback? onOpenPerson;
@@ -21,11 +22,24 @@ class RecordTile extends StatelessWidget {
     required Transaction record,
     this.onDelete,
     this.sameNameNumber,
-    this.reserveListSlots = false,
     this.showEvent = false,
     this.relationshipLabel,
     this.onOpenPerson,
-  }) : _record = record;
+  }) : _record = record,
+       compact = false,
+       shortDate = false;
+
+  const RecordTile.compact({
+    super.key,
+    required Transaction record,
+    this.onDelete,
+    this.sameNameNumber,
+    this.showEvent = false,
+    this.relationshipLabel,
+    this.onOpenPerson,
+    this.shortDate = false,
+  }) : _record = record,
+       compact = true;
 
   const RecordTile.skeleton({super.key})
     : _record = null,
@@ -34,7 +48,8 @@ class RecordTile extends StatelessWidget {
       showEvent = false,
       relationshipLabel = null,
       onOpenPerson = null,
-      reserveListSlots = true;
+      compact = true,
+      shortDate = true;
 
   static IconData eventIcon(String? type) => switch (type) {
     'wedding' => Icons.favorite_outline,
@@ -50,14 +65,10 @@ class RecordTile extends StatelessWidget {
     final record = _record;
     final colors = Theme.of(context).colorScheme;
     if (record == null) {
-      return _frame(
+      return _compactFrame(
         context,
-        leading: const SkeletonAvatar(size: _iconSize, radius: 12),
         title: const SkeletonLine(sizingText: Text('기록 이름', style: _title)),
-        trailing: const SizedBox.square(dimension: _actionSize),
-        meta: const SkeletonLine(
-          sizingText: Text('분류 · 0000.00.00', style: _meta),
-        ),
+        meta: const SkeletonLine(sizingText: Text('분류 · 00.00', style: _meta)),
         direction: const SkeletonLine(sizingText: Text('보낸 마음', style: _meta)),
         amount: const SkeletonLine(sizingText: Text('00,000원', style: _amount)),
       );
@@ -74,6 +85,47 @@ class RecordTile extends StatelessWidget {
     final color = record.isExpense
         ? AppColors.sentOf(context)
         : AppColors.receivedOf(context);
+    final name = record.counterpartyName ?? '이름 없이 남긴 기록';
+    final details =
+        onOpenPerson ??
+        () => _openDetails(
+          context,
+          record,
+          name,
+          category,
+          direction,
+          relationship,
+        );
+    if (compact) {
+      return _compactFrame(
+        context,
+        title: Text(
+          name,
+          style: _title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        amount: AmountText(
+          amount: record.amount,
+          isExpense: record.isExpense,
+          fontSize: LeeeoType.body,
+        ),
+        meta: Text(
+          [
+            if (relationship != null && relationship.isNotEmpty) relationship,
+            eventLabel,
+            DateFormat(
+              shortDate ? 'MM.dd' : 'yyyy.MM.dd',
+            ).format(record.transactionDate),
+          ].join(' · '),
+          style: _meta.copyWith(color: colors.onSurfaceVariant),
+        ),
+        direction: ExcludeSemantics(
+          child: Text(direction, style: _meta.copyWith(color: color)),
+        ),
+        details: details,
+      );
+    }
     return _frame(
       context,
       leading: Container(
@@ -86,7 +138,7 @@ class RecordTile extends StatelessWidget {
         child: Icon(eventIcon(record.eventType), color: color),
       ),
       title: Text(
-        record.counterpartyName ?? '이름 없이 남긴 기록',
+        name,
         style: _title,
         maxLines: showEvent ? null : 2,
         overflow: showEvent ? null : TextOverflow.ellipsis,
@@ -113,8 +165,6 @@ class RecordTile extends StatelessWidget {
           eventLabel,
           DateFormat('yyyy.MM.dd').format(record.transactionDate),
         ].join(' · '),
-        maxLines: reserveListSlots ? 1 : null,
-        overflow: reserveListSlots ? TextOverflow.ellipsis : null,
         style: _meta.copyWith(color: colors.onSurfaceVariant),
       ),
       direction: ExcludeSemantics(
@@ -133,60 +183,160 @@ class RecordTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: _meta.copyWith(color: colors.onSurfaceVariant),
             ),
-      details:
-          onOpenPerson ??
-          () => showModalBottomSheet<void>(
-            context: context,
-            showDragHandle: true,
-            isScrollControlled: true,
-            builder: (sheetContext) => SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      record.counterpartyName ?? '이름 없이 남긴 기록',
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    if (sameNameNumber != null)
-                      Text('같은 이름의 기록 $sameNameNumber'),
-                    const SizedBox(height: 16),
-                    Text(
-                      '$direction · ${formatKRW(record.amount)}',
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      '$category · ${DateFormat('yyyy년 M월 d일').format(record.transactionDate)}',
-                    ),
-                    if (record.memo != null && record.memo!.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      SelectableText(record.memo!),
-                    ],
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('닫기'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+      details: details,
     );
   }
 
+  Future<void> _openDetails(
+    BuildContext context,
+    Transaction record,
+    String name,
+    String category,
+    String direction,
+    String? relationship,
+  ) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    useSafeArea: true,
+    isScrollControlled: true,
+    builder: (sheetContext) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(name, style: Theme.of(context).textTheme.headlineSmall),
+            if (sameNameNumber != null) Text('같은 이름의 기록 $sameNameNumber'),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: LeeeoSpace.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ExcludeSemantics(child: Text(direction)),
+                AmountText(
+                  amount: record.amount,
+                  isExpense: record.isExpense,
+                  fontSize: LeeeoType.headingSmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              '$category · ${DateFormat('yyyy년 M월 d일').format(record.transactionDate)}',
+            ),
+            if (record.eventType case final event? when event.isNotEmpty)
+              Text('경조사: ${transactionEvents[event] ?? event}'),
+            if (relationship != null && relationship.isNotEmpty)
+              Text('관계: $relationship'),
+            if (record.memo != null && record.memo!.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              SelectableText(record.memo!),
+            ],
+            const SizedBox(height: 24),
+            if (compact && onDelete != null)
+              TextButton(
+                key: ValueKey('delete-${record.id}'),
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  onDelete!();
+                },
+                child: const Text('삭제'),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.pop(sheetContext),
+              child: const Text('닫기'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   static const _iconSize = 44.0;
-  static const _actionSize = 48.0;
-  static const _title = TextStyle(fontSize: 17, fontWeight: FontWeight.w600);
-  static const _meta = TextStyle(fontSize: 14);
-  static const _amount = TextStyle(fontSize: 18, fontWeight: FontWeight.w600);
+  static const _title = TextStyle(
+    fontSize: LeeeoType.body,
+    fontWeight: FontWeight.w600,
+  );
+  static const _meta = TextStyle(fontSize: LeeeoType.small);
+  static const _amount = TextStyle(
+    fontSize: LeeeoType.body,
+    fontWeight: FontWeight.w600,
+  );
+
+  Widget _compactFrame(
+    BuildContext context, {
+    required Widget title,
+    required Widget amount,
+    required Widget meta,
+    required Widget direction,
+    VoidCallback? details,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: LeeeoSpace.md,
+        vertical: LeeeoSpace.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, bounds) {
+              final amountWidth =
+                  (bounds.maxWidth - LeeeoSpace.touch - LeeeoSpace.sm).clamp(
+                    0.0,
+                    double.infinity,
+                  );
+              if (amount is AmountText &&
+                  !amount.fitsWidth(context, amountWidth)) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [title, amount],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: title),
+                  const SizedBox(width: LeeeoSpace.sm),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: amountWidth),
+                    child: amount,
+                  ),
+                ],
+              );
+            },
+          ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: LeeeoSpace.sm,
+            children: [meta, direction],
+          ),
+        ],
+      ),
+    );
+    return Material(
+      color: colors.surface,
+      child: Ink(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: LeeeoSpace.touch),
+          child: details == null
+              ? ExcludeSemantics(child: content)
+              : Semantics(
+                  button: true,
+                  child: InkWell(onTap: details, child: content),
+                ),
+        ),
+      ),
+    );
+  }
 
   Widget _frame(
     BuildContext context, {
@@ -209,38 +359,12 @@ class RecordTile extends StatelessWidget {
             children: [
               leading,
               const SizedBox(width: 12),
-              Expanded(
-                child: reserveListSlots
-                    ? Stack(
-                        alignment: Alignment.centerLeft,
-                        children: [
-                          const ExcludeSemantics(
-                            child: Opacity(
-                              opacity: 0,
-                              child: Text('가\n가', style: _title, maxLines: 2),
-                            ),
-                          ),
-                          title,
-                        ],
-                      )
-                    : title,
-              ),
-              if (reserveListSlots)
-                SizedBox.square(dimension: _actionSize, child: trailing)
-              else
-                trailing,
+              Expanded(child: title),
+              trailing,
             ],
           ),
           const SizedBox(height: 12),
-          if (duplicate != null)
-            duplicate
-          else if (reserveListSlots)
-            ExcludeSemantics(
-              child: Opacity(
-                opacity: 0,
-                child: Text('가', style: Theme.of(context).textTheme.bodySmall),
-              ),
-            ),
+          ?duplicate,
           meta,
           const SizedBox(height: 8),
           Wrap(
@@ -249,13 +373,7 @@ class RecordTile extends StatelessWidget {
             runSpacing: 4,
             children: [direction, amount],
           ),
-          if (memo != null || reserveListSlots) ...[
-            const SizedBox(height: 8),
-            memo ??
-                const ExcludeSemantics(
-                  child: Opacity(opacity: 0, child: Text('가', style: _meta)),
-                ),
-          ],
+          if (memo != null) ...[const SizedBox(height: 8), memo],
         ],
       ),
     );

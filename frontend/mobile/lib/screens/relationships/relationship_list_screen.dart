@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:provider/provider.dart';
 import '../../models/person_history.dart';
 import '../../providers/relationship_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../widgets/app_shell.dart';
-import '../transactions/transaction_form_screen.dart';
 import 'person_detail_screen.dart';
 import 'person_history_widgets.dart';
 import 'relationship_form_screen.dart';
@@ -49,17 +49,6 @@ class _RelationshipListScreenState extends State<RelationshipListScreen> {
     final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => const RelationshipFormScreen()),
-    );
-    if (result == true && mounted) await _reload();
-  }
-
-  Future<void> _addRecord(PersonHistory person) async {
-    final result = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            TransactionFormScreen(initialCounterpartyName: person.displayName),
-      ),
     );
     if (result == true && mounted) await _reload();
   }
@@ -126,23 +115,16 @@ class _RelationshipListScreenState extends State<RelationshipListScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(
+                    20,
+                    LeeeoSpace.sm,
+                    20,
+                    LeeeoSpace.md,
+                  ),
                   sliver: SliverToBoxAdapter(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          '사람별 주고받은 내역',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 8),
-                        const Text('사람을 따로 추가하지 않아도 기록에 쓴 이름으로 내역을 볼 수 있어요.'),
-                        const SizedBox(height: 4),
-                        Text(
-                          '답례 표시는 기록을 돌아볼 때 참고만 하세요. 금액을 맞출 필요는 없어요.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 16),
                         TextField(
                           key: const ValueKey('people-search'),
                           controller: _searchCtrl,
@@ -159,6 +141,16 @@ class _RelationshipListScreenState extends State<RelationshipListScreen> {
                                     icon: const Icon(Icons.close),
                                   ),
                           ),
+                        ),
+                        const SizedBox(height: LeeeoSpace.sm),
+                        Text(
+                          '기록에 쓴 이름별로 내역을 모아 봐요.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
                         ),
                       ],
                     ),
@@ -211,56 +203,10 @@ class _RelationshipListScreenState extends State<RelationshipListScreen> {
                       itemBuilder: (_, index) {
                         final person = people[index];
                         final id = person.relationship?.id ?? person.key;
-                        return Card(
+                        return CompactPersonRow(
                           key: ValueKey('person-$id'),
-                          margin: const EdgeInsets.only(bottom: 12),
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              InkWell(
-                                onTap: () => _openPerson(person),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(16),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: PersonIdentity(person),
-                                          ),
-                                          const Icon(
-                                            Icons.chevron_right,
-                                            semanticLabel: '내역 보기',
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 12),
-                                      PersonTotals(person),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              if (person.relationship != null &&
-                                  person.sameNameNumber == null)
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    0,
-                                    16,
-                                    12,
-                                  ),
-                                  child: OutlinedButton.icon(
-                                    key: ValueKey('person-record-$id'),
-                                    onPressed: () => _addRecord(person),
-                                    icon: const Icon(Icons.edit_outlined),
-                                    label: const Text('이 사람과 마음 기록'),
-                                  ),
-                                ),
-                            ],
-                          ),
+                          person: person,
+                          onOpen: () => _openPerson(person),
                         );
                       },
                     ),

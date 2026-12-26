@@ -5,6 +5,7 @@ import '../../models/analytics.dart';
 import '../../providers/analytics_provider.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/app_shell.dart';
+import '../../widgets/record_direction_chip.dart';
 import '../../widgets/delayed_spinner.dart';
 import '../../widgets/month_total.dart';
 
@@ -200,12 +201,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         runSpacing: 8,
         children: [
           for (final type in ['expense', 'income'])
-            ChoiceChip(
+            RecordDirectionChip(
               key: ValueKey('analytics-category-$type'),
-              avatar: Icon(
-                type == 'expense' ? Icons.north_east : Icons.south_west,
-              ),
-              label: Text(type == 'expense' ? '보낸 마음' : '받은 마음'),
+              type: type,
               selected: _catType == type,
               onSelected: (_) {
                 setState(() => _catType = type);

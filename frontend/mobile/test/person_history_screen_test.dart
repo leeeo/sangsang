@@ -227,15 +227,21 @@ void main() {
           width: width,
           dark: dark,
         );
+        final received = find.text('받은 예시');
+        await tester.ensureVisible(received);
+        await tester.tap(received);
+        await tester.pumpAndSettle();
         expect(find.bySemanticsLabel(RegExp('답례할 때 참고')), findsWidgets);
-        expect(find.bySemanticsLabel(RegExp('정산 완료')), findsWidgets);
+        expect(find.textContaining('금액을 맞출 필요는 없어요'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
         final exchange = find.text('같은 예시');
         await tester.ensureVisible(exchange);
         await tester.pumpAndSettle();
         await tester.tap(exchange);
         await tester.pumpAndSettle();
         expect(find.text('주고받은 내역'), findsOneWidget);
-        expect(find.bySemanticsLabel(RegExp('정산 완료')), findsWidgets);
+        expect(find.bySemanticsLabel(RegExp('같은 금액을 주고받았어요')), findsWidgets);
         expect(find.text('답례할 때 참고'), findsNothing);
         expect(tester.takeException(), isNull);
       }, semanticsEnabled: true);

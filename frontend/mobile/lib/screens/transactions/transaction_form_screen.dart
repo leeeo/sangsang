@@ -7,6 +7,7 @@ import '../../providers/transaction_provider.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/form_exit_guard.dart';
 import '../../widgets/delayed_spinner.dart';
+import '../../widgets/record_direction_chip.dart';
 
 class TransactionFormScreen extends StatefulWidget {
   final String? initialCounterpartyName;
@@ -196,28 +197,18 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                             spacing: 12,
                             runSpacing: 8,
                             children: [
-                              for (final direction in const {
-                                'expense': '보낸 마음',
-                                'income': '받은 마음',
-                              }.entries)
-                                ChoiceChip(
-                                  key: ValueKey(
-                                    'record-direction-${direction.key}',
-                                  ),
-                                  label: Text(direction.value),
-                                  avatar: Icon(
-                                    direction.key == 'expense'
-                                        ? Icons.north_east
-                                        : Icons.south_west,
-                                  ),
-                                  selected: _type == direction.key,
+                              for (final direction in const ['expense', 'income'])
+                                RecordDirectionChip(
+                                  key: ValueKey('record-direction-$direction'),
+                                  type: direction,
+                                  selected: _type == direction,
                                   onSelected: _isSubmitting
                                       ? null
                                       : (selected) {
                                           if (selected &&
-                                              direction.key != _type) {
+                                              direction != _type) {
                                             setState(() {
-                                              _type = direction.key;
+                                              _type = direction;
                                               _categoryId = null;
                                             });
                                           }
