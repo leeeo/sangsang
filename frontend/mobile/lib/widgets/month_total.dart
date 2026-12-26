@@ -11,6 +11,7 @@ class MonthTotals extends StatelessWidget {
   final AnalyticsSummary? summary;
   final VoidCallback onReturn;
   final bool compact;
+  final bool showPeople;
 
   /// 주면 실제 장부 목록으로 이동하는 대신 이것을 부른다(연습용 장부).
   final void Function(bool sent)? onOpen;
@@ -21,7 +22,8 @@ class MonthTotals extends StatelessWidget {
     required this.onReturn,
     this.onOpen,
     this.compact = false,
-  });
+    bool? showPeople,
+  }) : showPeople = showPeople ?? !compact;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -98,7 +100,7 @@ class MonthTotals extends StatelessWidget {
                 0 => '아직 기록이 없어요.',
                 _ => '$count건의 마음',
               }, style: caption),
-              if (!compact && people != null && count != 0) ...[
+              if (showPeople && people != null && count != 0) ...[
                 const SizedBox(height: 8),
                 for (final item in people.preview)
                   Padding(

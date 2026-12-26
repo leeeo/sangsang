@@ -12,6 +12,7 @@ import '../../providers/relationship_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../widgets/amount_text.dart';
 import '../../widgets/app_shell.dart';
+import '../../widgets/ledger_columns.dart';
 import '../../widgets/record_direction_chip.dart';
 import '../../widgets/record_tile.dart';
 import 'record_filters_sheet.dart';
@@ -276,207 +277,225 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
                 Text('기록 ${records.total}건'),
             ],
           );
-    return Scaffold(
-      appBar: AppBar(
-        title: month == null
-            ? const Text('주고받은 기록')
-            : Text(
-                '${DateFormat('yyyy년 M월').format(month)} ${_selected == 'income' ? '받은' : '보낸'} 마음',
-              ),
-        actions: [
-          if (records.items.isNotEmpty)
-            IconButton(
-              key: const ValueKey('list-add-record'),
-              onPressed: _addRecord,
-              tooltip: '경조사비 기록',
-              icon: const Icon(Icons.add),
-            ),
-        ],
-      ),
-      body: SkeletonDelay(
-        pending: initialPending,
-        builder: (context, showSkeleton) => PageBody(
-          child: RefreshIndicator(
-            onRefresh: _reload,
-            child: CustomScrollView(
-              key: const ValueKey('record-list'),
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(
-                    20,
-                    LeeeoSpace.sm,
-                    20,
-                    LeeeoSpace.xs,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    child: initialPending && month == null
-                        ? _withPendingTotals(
-                            filters,
-                            visible: showSkeleton,
-                            local: local,
-                          )
-                        : filters,
-                  ),
+    return AppFrame(
+      index: 1,
+      secondary: month != null,
+      child: Scaffold(
+        appBar: AppBar(
+          title: month == null
+              ? const Text('주고받은 기록')
+              : Text(
+                  '${DateFormat('yyyy년 M월').format(month)} ${_selected == 'income' ? '받은' : '보낸'} 마음',
                 ),
-                if (initialPending)
+          actions: [
+            if (records.items.isNotEmpty)
+              IconButton(
+                key: const ValueKey('list-add-record'),
+                onPressed: _addRecord,
+                tooltip: '경조사비 기록',
+                icon: const Icon(Icons.add),
+              ),
+          ],
+        ),
+        body: SkeletonDelay(
+          pending: initialPending,
+          builder: (context, showSkeleton) => PageBody(
+            child: RefreshIndicator(
+              onRefresh: _reload,
+              child: CustomScrollView(
+                key: const ValueKey('record-list'),
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    sliver: SliverList.builder(
-                      itemCount: 7,
-                      itemBuilder: (_, index) => ExcludeSemantics(
-                        child: Opacity(
-                          opacity: showSkeleton ? 1 : 0,
-                          child: AppTheme.recordSkeleton(
-                            context,
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (index == 0 &&
-                                    local &&
-                                    month == null &&
-                                    _order == RecordOrder.newest)
-                                  _monthHeading(
-                                    '0000년 00월',
-                                    first: true,
-                                    skeleton: true,
+                    padding: const EdgeInsets.fromLTRB(
+                      20,
+                      LeeeoSpace.sm,
+                      20,
+                      LeeeoSpace.xs,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: initialPending && month == null
+                          ? _withPendingTotals(
+                              filters,
+                              visible: showSkeleton,
+                              local: local,
+                            )
+                          : filters,
+                    ),
+                  ),
+                  if (initialPending)
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      sliver: SliverList.builder(
+                        itemCount: 7,
+                        itemBuilder: (_, index) => ExcludeSemantics(
+                          child: Opacity(
+                            opacity: showSkeleton ? 1 : 0,
+                            child: AppTheme.recordSkeleton(
+                              context,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (index == 0 &&
+                                      local &&
+                                      month == null &&
+                                      _order == RecordOrder.newest)
+                                    _monthHeading(
+                                      '0000년 00월',
+                                      first: true,
+                                      skeleton: true,
+                                    ),
+                                  if (index == 0 && AppFrame.isWide(context))
+                                    LedgerColumns.records.heading(),
+                                  RecordTile.skeleton(
+                                    key: ValueKey('record-skeleton-$index'),
+                                    firstInGroup: index == 0,
+                                    lastInGroup: index == 6,
                                   ),
-                                RecordTile.skeleton(
-                                  key: ValueKey('record-skeleton-$index'),
-                                  firstInGroup: index == 0,
-                                  lastInGroup: index == 6,
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  )
-                else if (records.isLoading && visible.isEmpty)
-                  const SliverToBoxAdapter(
-                    child: Center(
-                      child: CircularProgressIndicator(
-                        semanticsLabel: '기록을 불러오는 중',
+                    )
+                  else if (records.isLoading && visible.isEmpty)
+                    const SliverToBoxAdapter(
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          semanticsLabel: '기록을 불러오는 중',
+                        ),
                       ),
-                    ),
-                  )
-                else if (_categoryError ||
-                    (records.error != null && visible.isEmpty))
-                  SliverToBoxAdapter(
-                    child: AppErrorState(
-                      message: _categoryError
-                          ? '분류 정보를 불러오지 못했어요.'
-                          : records.error!,
-                      onRetry: _reload,
-                    ),
-                  )
-                else if (visible.isEmpty)
-                  SliverToBoxAdapter(
-                    child: AppEmptyState(
-                      icon: Icons.history_outlined,
-                      title: month != null
-                          ? '이 달에는 기록이 없어요'
-                          : filtered
-                          ? '조건에 맞는 기록이 없어요'
-                          : '아직 남긴 기록이 없어요',
-                      message: month != null
-                          ? '이 달의 ${_selected == 'income' ? '받은' : '보낸'} 마음이 여기에 보여요.'
-                          : filtered
-                          ? '검색어나 필터를 바꿔 보세요.'
-                          : '축하와 위로를 전한 날을 기억해 두세요.',
-                      actionLabel: month == null
-                          ? (local && filtered ? '필터 초기화' : '경조사비 기록')
-                          : null,
-                      onAction: month == null
-                          ? (local && filtered ? _reset : _addRecord)
-                          : null,
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    sliver: SliverList.builder(
-                      itemCount: visible.length,
-                      itemBuilder: (_, index) {
-                        final record = visible[index];
-                        final person = peopleByRecord[record.id];
-                        final date = record.transactionDate;
-                        final startsMonth =
-                            groupByMonth && !sharesMonth(index - 1, date);
-                        final tile = RecordTile.compact(
-                          key: ValueKey(record.id),
-                          record: record,
-                          firstInGroup: index == 0 || startsMonth,
-                          lastInGroup:
-                              index == visible.length - 1 ||
-                              (groupByMonth && !sharesMonth(index + 1, date)),
-                          shortDate: groupByMonth,
-                          showEvent: month != null,
-                          relationshipLabel:
-                              person?.relationship?.relationshipType,
-                          onOpenPerson:
-                              person == null || relationships?.error != null
-                              ? null
-                              : () => Navigator.push<void>(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => PersonDetailScreen(
-                                      person: person,
-                                      onRefresh: _reload,
+                    )
+                  else if (_categoryError ||
+                      (records.error != null && visible.isEmpty))
+                    SliverToBoxAdapter(
+                      child: AppErrorState(
+                        message: _categoryError
+                            ? '분류 정보를 불러오지 못했어요.'
+                            : records.error!,
+                        onRetry: _reload,
+                      ),
+                    )
+                  else if (visible.isEmpty)
+                    SliverToBoxAdapter(
+                      child: AppEmptyState(
+                        icon: Icons.history_outlined,
+                        title: month != null
+                            ? '이 달에는 기록이 없어요'
+                            : filtered
+                            ? '조건에 맞는 기록이 없어요'
+                            : '아직 남긴 기록이 없어요',
+                        message: month != null
+                            ? '이 달의 ${_selected == 'income' ? '받은' : '보낸'} 마음이 여기에 보여요.'
+                            : filtered
+                            ? '검색어나 필터를 바꿔 보세요.'
+                            : '축하와 위로를 전한 날을 기억해 두세요.',
+                        actionLabel: month == null
+                            ? (local && filtered ? '필터 초기화' : '경조사비 기록')
+                            : null,
+                        onAction: month == null
+                            ? (local && filtered ? _reset : _addRecord)
+                            : null,
+                      ),
+                    )
+                  else ...[
+                    if (!groupByMonth && AppFrame.isWide(context))
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        sliver: SliverToBoxAdapter(
+                          child: LedgerColumns.records.heading(),
+                        ),
+                      ),
+                    SliverPadding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      sliver: SliverList.builder(
+                        itemCount: visible.length,
+                        itemBuilder: (_, index) {
+                          final record = visible[index];
+                          final person = peopleByRecord[record.id];
+                          final date = record.transactionDate;
+                          final startsMonth =
+                              groupByMonth && !sharesMonth(index - 1, date);
+                          final tile = RecordTile.compact(
+                            key: ValueKey(record.id),
+                            record: record,
+                            firstInGroup: index == 0 || startsMonth,
+                            lastInGroup:
+                                index == visible.length - 1 ||
+                                (groupByMonth && !sharesMonth(index + 1, date)),
+                            shortDate: groupByMonth,
+                            showEvent: month != null,
+                            relationshipLabel:
+                                person?.relationship?.relationshipType,
+                            onOpenPerson:
+                                person == null || relationships?.error != null
+                                ? null
+                                : () => Navigator.push<void>(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => PersonDetailScreen(
+                                        person: person,
+                                        onRefresh: _reload,
+                                      ),
                                     ),
                                   ),
-                                ),
-                          sameNameNumber: result?.sameNameNumbers[record.id],
-                          onDelete: month != null || _deletingId == record.id
-                              ? null
-                              : () => _delete(record),
-                        );
-                        if (!startsMonth) return tile;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _monthHeading(
-                              DateFormat('yyyy년 M월').format(date),
-                              first: index == 0,
-                            ),
-                            tile,
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                if (records.error != null && visible.isNotEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        records.error!,
-                        style: TextStyle(color: colors.error),
+                            sameNameNumber: result?.sameNameNumbers[record.id],
+                            onDelete: month != null || _deletingId == record.id
+                                ? null
+                                : () => _delete(record),
+                          );
+                          if (!startsMonth) return tile;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _monthHeading(
+                                DateFormat('yyyy년 M월').format(date),
+                                first: index == 0,
+                              ),
+                              if (index == 0 && AppFrame.isWide(context))
+                                LedgerColumns.records.heading(),
+                              tile,
+                            ],
+                          );
+                        },
                       ),
                     ),
-                  ),
-                if (records.isLoadingMore)
-                  const SliverToBoxAdapter(
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (!local && records.hasMore)
-                  SliverToBoxAdapter(
-                    child: OutlinedButton(
-                      key: const ValueKey('load-more-records'),
-                      onPressed: records.loadMore,
-                      child: Text(
-                        '이전 기록 더 보기 (${records.items.length}/${records.total})',
+                  ],
+                  if (records.error != null && visible.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          records.error!,
+                          style: TextStyle(color: colors.error),
+                        ),
                       ),
                     ),
-                  ),
-                const SliverToBoxAdapter(child: SizedBox(height: 20)),
-              ],
+                  if (records.isLoadingMore)
+                    const SliverToBoxAdapter(
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  else if (!local && records.hasMore)
+                    SliverToBoxAdapter(
+                      child: OutlinedButton(
+                        key: const ValueKey('load-more-records'),
+                        onPressed: records.loadMore,
+                        child: Text(
+                          '이전 기록 더 보기 (${records.items.length}/${records.total})',
+                        ),
+                      ),
+                    ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                ],
+              ),
             ),
           ),
         ),
+        bottomNavigationBar: month == null
+            ? const AppNavigation(index: 1)
+            : null,
       ),
-      bottomNavigationBar: month == null ? const AppNavigation(index: 1) : null,
     );
   }
 

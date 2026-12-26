@@ -10,8 +10,12 @@ import 'package:sangbu_sangjo/models/transaction.dart';
 import 'package:sangbu_sangjo/providers/category_provider.dart';
 import 'package:sangbu_sangjo/providers/relationship_provider.dart';
 import 'package:sangbu_sangjo/providers/transaction_provider.dart';
+import 'package:sangbu_sangjo/screens/relationships/person_history_widgets.dart';
 import 'package:sangbu_sangjo/screens/relationships/relationship_list_screen.dart';
+import 'package:sangbu_sangjo/widgets/amount_text.dart';
+import 'package:sangbu_sangjo/widgets/app_shell.dart';
 import 'package:sangbu_sangjo/widgets/month_total.dart';
+import 'package:sangbu_sangjo/widgets/record_tile.dart';
 
 import 'person_history_test.dart' show person, record;
 
@@ -190,7 +194,12 @@ void main() {
           expect(key('anonymous'), findsOneWidget);
           expect(key('old'), findsNothing);
           expect(key('next'), findsNothing);
-          expect(find.text('동료 · 결혼식 · 2024.02.29'), findsOneWidget);
+          if (width >= AppFrame.breakpoint) {
+            expect(find.text('동료 · 결혼식'), findsOneWidget);
+            expect(find.text('2024.02.29'), findsWidgets);
+          } else {
+            expect(find.text('동료 · 결혼식 · 2024.02.29'), findsOneWidget);
+          }
           await tester.tap(find.text(name));
           await tester.pumpAndSettle();
           expect(find.text('주고받은 내역'), findsOneWidget);
@@ -261,18 +270,60 @@ void main() {
         );
         await tester.tap(find.text(name));
         await tester.pumpAndSettle();
-        expect(find.text('보낸 마음 50,000원 · 1건'), findsOneWidget);
-        expect(find.text('받은 마음 120,000원 · 1건'), findsOneWidget);
+        final totals = find.byType(PersonAmountColumns);
+        final amounts = tester.widgetList<AmountText>(
+          find.descendant(of: totals, matching: find.byType(AmountText)),
+        );
+        expect(amounts.map((total) => (total.isExpense, total.amount)), [
+          (true, 50000.0),
+          (false, 120000.0),
+        ]);
+        expect(
+          find.descendant(of: totals, matching: find.text('1건')),
+          findsNWidgets(2),
+        );
         expect(find.text('받은 마음이 70,000원 더 많아요.'), findsOneWidget);
         expect(find.text('최근 기록 2026.11.30'), findsOneWidget);
-        expect(find.text('받은 축의금 · 2026.11.30'), findsOneWidget);
+        final newest = key('person-history-received');
+        final older = key('person-history-sent');
+        Finder inside(Finder row, Finder content) =>
+            find.descendant(of: row, matching: content);
+        await tester.ensureVisible(newest);
+        if (width >= AppFrame.breakpoint) {
+          expect(inside(newest, find.text('받은 축의금')), findsOneWidget);
+          expect(inside(newest, find.text('2026.11.30')), findsOneWidget);
+        } else {
+          expect(
+            inside(newest, find.text('받은 축의금 · 2026.11.30')),
+            findsOneWidget,
+          );
+        }
+        expect(tester.widget<RecordTile>(newest).compact, isTrue);
+        await tester.tap(newest);
+        await tester.pumpAndSettle();
         expect(find.text(received.memo!), findsOneWidget);
-        await tester.scrollUntilVisible(key('person-history-sent'), 130);
+        await tester.tap(find.text('닫기'));
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          key('person-history-sent'),
+          130,
+          scrollable: find
+              .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
         expect(
           tester.getTopLeft(key('person-history-received')).dy,
           lessThan(tester.getTopLeft(key('person-history-sent')).dy),
         );
-        expect(find.byIcon(Icons.favorite_outline), findsNWidgets(2));
+        expect(tester.widget<RecordTile>(older).compact, isTrue);
+        await tester.tap(older);
+        await tester.pumpAndSettle();
+        expect(find.text(sent.memo!), findsOneWidget);
+        await tester.tap(find.text('닫기'));
+        await tester.pumpAndSettle();
         await tester.ensureVisible(key('person-detail-record'));
         await tester.tap(key('person-detail-record'));
         await tester.pumpAndSettle();

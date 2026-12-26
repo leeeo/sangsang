@@ -12,6 +12,7 @@ import 'package:sangbu_sangjo/core/app_info.dart';
 import 'package:sangbu_sangjo/core/app_theme.dart';
 import 'package:sangbu_sangjo/models/analytics.dart';
 import 'package:sangbu_sangjo/models/category.dart';
+import 'package:sangbu_sangjo/models/person_history.dart';
 import 'package:sangbu_sangjo/models/relationship.dart';
 import 'package:sangbu_sangjo/models/record_query.dart';
 import 'package:sangbu_sangjo/models/transaction.dart';
@@ -21,16 +22,20 @@ import 'package:sangbu_sangjo/providers/auth_provider.dart';
 import 'package:sangbu_sangjo/providers/category_provider.dart';
 import 'package:sangbu_sangjo/providers/relationship_provider.dart';
 import 'package:sangbu_sangjo/providers/transaction_provider.dart';
+import 'package:sangbu_sangjo/screens/analytics/analytics_screen.dart';
 import 'package:sangbu_sangjo/screens/auth/profile_setup_screen.dart';
 import 'package:sangbu_sangjo/screens/backup/backup_screen.dart';
 import 'package:sangbu_sangjo/screens/home/home_screen.dart';
+import 'package:sangbu_sangjo/screens/relationships/person_detail_screen.dart';
 import 'package:sangbu_sangjo/screens/relationships/relationship_form_screen.dart';
 import 'package:sangbu_sangjo/screens/relationships/relationship_list_screen.dart';
 import 'package:sangbu_sangjo/screens/settings/settings_screen.dart';
 import 'package:sangbu_sangjo/screens/transactions/transaction_form_screen.dart';
 import 'package:sangbu_sangjo/screens/transactions/transaction_list_screen.dart';
 import 'package:sangbu_sangjo/widgets/app_shell.dart';
+import 'package:sangbu_sangjo/widgets/ledger_group_row.dart';
 import 'package:sangbu_sangjo/widgets/record_direction_chip.dart';
+import 'package:sangbu_sangjo/widgets/record_tile.dart';
 
 final _fixtureDate = DateTime(2026, 10, 14);
 final _reviewDate = DateTime(2026, 12, 26);
@@ -210,6 +215,7 @@ class _Summary extends AnalyticsProvider {
   @override
   String? summaryError;
   int requests = 0;
+  String _categoryType = 'expense';
   _Summary({
     this.empty = false,
     this.review = false,
@@ -254,6 +260,71 @@ class _Summary extends AnalyticsProvider {
     requests++;
     notifyListeners();
   }
+
+  @override
+  bool get isCatLoading => isLoading;
+
+  @override
+  String? get categoryError => summaryError;
+
+  @override
+  List<CategoryStat> get categoryStats {
+    if (empty || !review) return [];
+    final categories = _Categories();
+    final rows = _reviewRecords().where(
+      (record) =>
+          record.transactionDate.month == 12 && record.type == _categoryType,
+    );
+    final total = rows.fold(0.0, (total, record) => total + record.amount);
+    return [
+      for (final id in rows.map((record) => record.categoryId).toSet())
+        CategoryStat(
+          id: id,
+          name: categories.nameById(id),
+          total: rows
+              .where((record) => record.categoryId == id)
+              .fold(0.0, (sum, record) => sum + record.amount),
+          count: rows.where((record) => record.categoryId == id).length,
+          ratio:
+              rows
+                  .where((record) => record.categoryId == id)
+                  .fold(0.0, (sum, record) => sum + record.amount) /
+              total,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> fetchByCategory({
+    int? year,
+    int? month,
+    String type = 'expense',
+  }) async {
+    _categoryType = type;
+    notifyListeners();
+  }
+
+  @override
+  List<TrendPoint> get trends => empty || !review
+      ? []
+      : [
+          for (final month in [10, 11, 12])
+            TrendPoint(
+              year: 2026,
+              month: month,
+              income: _reviewRecords()
+                  .where(
+                    (r) => r.transactionDate.month == month && !r.isExpense,
+                  )
+                  .fold(0.0, (sum, record) => sum + record.amount),
+              expense: _reviewRecords()
+                  .where((r) => r.transactionDate.month == month && r.isExpense)
+                  .fold(0.0, (sum, record) => sum + record.amount),
+            ),
+        ];
+
+  @override
+  Future<void> fetchTrends({int months = 6}) async {}
 }
 
 class _People extends RelationshipProvider {
@@ -447,6 +518,116 @@ void main() {
       await output.writeAsBytes(bytes!.buffer.asUint8List());
       image.dispose();
     });
+  }
+
+  PersonHistory reviewPerson() {
+    final records = _reviewRecords();
+    final extras = [
+      for (var index = 0; index < 4; index++)
+        Transaction(
+          id: 'detail-$index',
+          userId: 'qa',
+          categoryId: index.isEven ? 'sys-01' : 'qa-baby-in',
+          amount: 50000.0 * (index + 1),
+          type: index.isEven ? 'expense' : 'income',
+          transactionDate: DateTime(2026, 12, 24 - 2 * index),
+          createdAt: _reviewDate,
+          counterpartyName: _reviewPeople.first.$1,
+        ),
+    ];
+    return PersonHistory.group(_People(review: true).items, [
+      ...records,
+      ...extras,
+    ]).firstWhere((person) => person.name == _reviewPeople.first.$1);
+  }
+
+  if (directory != null) {
+    for (final (width, scale) in [
+      (320.0, 1.5),
+      (390.0, 1.0),
+      (1024.0, 1.0),
+      (1440.0, 1.0),
+    ]) {
+      for (final dark in [false, true]) {
+        testWidgets('round 2 capture $width dark=$dark', (tester) async {
+          final person = reviewPerson();
+          final screens = {
+            ...cases,
+            'person-history': PersonDetailScreen(
+              person: person,
+              onRefresh: () async {},
+            ),
+            'analytics': const AnalyticsScreen(),
+          };
+          for (final name in [
+            'person-history',
+            'analytics',
+            'backup',
+            'settings',
+            if (width >= 1024) ...['home', 'people', 'records'],
+          ]) {
+            final key = await mount(
+              tester,
+              screens[name]!,
+              width: width,
+              scale: scale,
+              dark: dark,
+              review: true,
+            );
+            expect(tester.takeException(), isNull, reason: name);
+            await capture(
+              tester,
+              key,
+              'r2-$name-${width.toInt()}-${dark ? 'dark' : 'light'}',
+            );
+            if (name == 'person-history' && width == 390 && !dark) {
+              var count = 0;
+              for (final record in person.records) {
+                final row = find.byKey(ValueKey('person-history-${record.id}'));
+                if (row.evaluate().isNotEmpty &&
+                    tester.getRect(row).bottom <= 844) {
+                  count++;
+                }
+              }
+              expect(count, greaterThanOrEqualTo(5));
+              // ignore: avoid_print
+              print('Person detail complete rows at 390×844: $count');
+            }
+            if (name == 'analytics') {
+              await tester.tap(
+                find.byKey(const ValueKey('analytics-trends-tab')),
+              );
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+              await capture(
+                tester,
+                key,
+                'r2-analytics-trends-${width.toInt()}-${dark ? 'dark' : 'light'}',
+              );
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+          }
+        });
+      }
+    }
+    for (final state in ['empty', 'loading', 'error']) {
+      testWidgets('round 2 capture analytics $state', (tester) async {
+        final key = await mount(
+          tester,
+          const AnalyticsScreen(),
+          empty: state == 'empty',
+          loading: state == 'loading',
+          failure: state == 'error' ? '연결을 확인해 주세요.' : null,
+        );
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(ValueKey('analytics-summary-$state')),
+          findsOneWidget,
+        );
+        await capture(tester, key, 'r2-analytics-$state');
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
   }
 
   for (final name in ['home', 'records', 'people']) {
@@ -838,6 +1019,156 @@ void main() {
       findsOneWidget,
     );
     await capture(tester, key, 'review-person-detail');
+  });
+
+  testWidgets('person detail uses grouped compact rows with record details', (
+    tester,
+  ) async {
+    final person = reviewPerson();
+    await mount(
+      tester,
+      PersonDetailScreen(person: person, onRefresh: () async {}),
+    );
+    Finder row(String id) => find.byKey(ValueKey('person-history-$id'));
+    final first = row('review-0');
+    final last = row('review-9');
+    final record = tester.widget<RecordTile>(first);
+    expect(
+      record.compact && record.firstInGroup && !record.lastInGroup,
+      isTrue,
+    );
+    await tester.scrollUntilVisible(last, 120);
+    expect(tester.widget<RecordTile>(last).lastInGroup, isTrue);
+    await tester.ensureVisible(first);
+    expect(
+      find.descendant(of: first, matching: find.byType(LedgerGroupRow)),
+      findsOneWidget,
+    );
+    await tester.tap(first);
+    await tester.pumpAndSettle();
+    expect(find.text('식이 끝나고 식구들과 인사를 나눴어요.'), findsOneWidget);
+  });
+
+  testWidgets('navigation switches at 1024 without clearing the search', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      const TransactionListScreen(),
+      width: 1023,
+      review: true,
+    );
+    final side = find.byKey(const ValueKey('app-side-navigation'));
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(side, findsNothing);
+    await tester.enterText(find.byType(TextField), '장하윤');
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(1024, 1000);
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(side, findsOneWidget);
+    expect(tester.getTopLeft(side).dx, 0);
+    expect(find.text('장하윤'), findsWidgets);
+    expect(find.byKey(const ValueKey('review-1')), findsNothing);
+  });
+
+  testWidgets('desktop ledger columns keep a long name and 12-digit amount', (
+    tester,
+  ) async {
+    const longName = '최가람 (동네 책모임에서 함께 활동한 친구)';
+    const bigAmount = '123,456,789,012원';
+    for (final isPeople in [false, true]) {
+      await mount(
+        tester,
+        isPeople
+            ? const RelationshipListScreen()
+            : const TransactionListScreen(),
+        width: 1024,
+        review: true,
+      );
+      final row = find.byKey(
+        ValueKey(isPeople ? 'person-review-person-4' : 'review-10'),
+      );
+      if (row.evaluate().isEmpty) {
+        final scrollable = find
+            .descendant(
+              of: find.byKey(const ValueKey('record-list')),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        await tester.scrollUntilVisible(row, 120, scrollable: scrollable);
+      }
+      Finder cell(String value) =>
+          find.descendant(of: row, matching: find.text(value));
+      final labels = isPeople
+          ? [longName, '친구', '2026.12.15', '200,000원', bigAmount]
+          : [longName, '결혼 축의금 수령', '10.25', '받은 마음', bigAmount];
+      final cells = labels.map((label) => tester.getRect(cell(label))).toList();
+      for (var index = 1; index < cells.length; index++) {
+        expect(cells[index - 1].right, lessThan(cells[index].left));
+        expect(cells[index - 1].center.dy, closeTo(cells[index].center.dy, .1));
+      }
+      final paragraph = tester.renderObject<RenderParagraph>(cell(bigAmount));
+      expect(
+        paragraph.getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: bigAmount.length),
+        ),
+        hasLength(1),
+      );
+      expect(
+        tester.widget<Text>(cell(longName)).overflow,
+        TextOverflow.ellipsis,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('desktop Tab follows record order; Enter and Escape work', (
+    tester,
+  ) async {
+    final key = await mount(tester, const TransactionListScreen(), width: 1024);
+    bool focusWithin(Key key) {
+      var found = false;
+      FocusManager.instance.primaryFocus?.context?.visitAncestorElements((
+        element,
+      ) {
+        if (element.widget.key != key) return true;
+        found = true;
+        return false;
+      });
+      return found;
+    }
+
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+
+    await press(LogicalKeyboardKey.tab);
+    expect(focusWithin(const ValueKey('app-side-navigation')), isTrue);
+    const first = ValueKey('received');
+    const second = ValueKey('sent');
+    for (var i = 0; i < 16 && !focusWithin(first); i++) {
+      expect(focusWithin(second), isFalse);
+      await press(LogicalKeyboardKey.tab);
+    }
+    expect(focusWithin(first), isTrue);
+    await capture(tester, key, 'r2-desktop-row-focus');
+    await press(LogicalKeyboardKey.enter);
+    expect(find.text('함께해 줘서 고마웠던 날'), findsOneWidget);
+    await press(LogicalKeyboardKey.escape);
+    expect(find.text('함께해 줘서 고마웠던 날'), findsNothing);
+    expect(focusWithin(first), isTrue);
+    await press(LogicalKeyboardKey.tab);
+    expect(focusWithin(second), isTrue);
+    await press(LogicalKeyboardKey.enter);
+    await tester.tap(find.byKey(const ValueKey('delete-sent')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await press(LogicalKeyboardKey.escape);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byKey(second), findsOneWidget);
   });
 
   for (final (monthFails, recentFails) in [

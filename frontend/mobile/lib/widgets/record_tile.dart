@@ -6,6 +6,7 @@ import '../core/app_theme.dart';
 import '../models/transaction.dart';
 import '../providers/category_provider.dart';
 import 'amount_text.dart';
+import 'ledger_columns.dart';
 import 'ledger_group_row.dart';
 
 class RecordTile extends StatelessWidget {
@@ -81,6 +82,10 @@ class RecordTile extends StatelessWidget {
         meta: const SkeletonLine(sizingText: Text('분류 · 00.00', style: _meta)),
         direction: const SkeletonLine(sizingText: Text('보낸 마음', style: _meta)),
         amount: const SkeletonLine(sizingText: Text('00,000원', style: _amount)),
+        tableCategory: const SkeletonLine(sizingText: Text('분류', style: _meta)),
+        tableDate: const SkeletonLine(
+          sizingText: Text('00.00', style: _meta, maxLines: 1, softWrap: false),
+        ),
       );
     }
     final category = context.watch<CategoryProvider>().nameById(
@@ -107,6 +112,10 @@ class RecordTile extends StatelessWidget {
           relationship,
         );
     if (compact) {
+      final date = DateFormat(
+        shortDate ? 'MM.dd' : 'yyyy.MM.dd',
+      ).format(record.transactionDate);
+      final metaStyle = _meta.copyWith(color: colors.onSurfaceVariant);
       return _compactFrame(
         context,
         title: Text(
@@ -124,11 +133,24 @@ class RecordTile extends StatelessWidget {
           [
             if (relationship != null && relationship.isNotEmpty) relationship,
             eventLabel,
-            DateFormat(
-              shortDate ? 'MM.dd' : 'yyyy.MM.dd',
-            ).format(record.transactionDate),
+            date,
           ].join(' · '),
-          style: _meta.copyWith(color: colors.onSurfaceVariant),
+          style: metaStyle,
+        ),
+        tableCategory: Text(
+          [
+            if (relationship != null && relationship.isNotEmpty) relationship,
+            eventLabel,
+          ].join(' · '),
+          style: metaStyle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        tableDate: Text(
+          date,
+          style: metaStyle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         direction: ExcludeSemantics(
           child: Text(direction, style: _meta.copyWith(color: color)),
@@ -283,6 +305,8 @@ class RecordTile extends StatelessWidget {
     required Widget amount,
     required Widget meta,
     required Widget direction,
+    required Widget tableCategory,
+    required Widget tableDate,
     VoidCallback? details,
   }) {
     final content = Padding(
@@ -290,48 +314,64 @@ class RecordTile extends StatelessWidget {
         horizontal: LeeeoSpace.md,
         vertical: LeeeoSpace.sm,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          LayoutBuilder(
-            builder: (context, bounds) {
-              final amountWidth =
-                  (bounds.maxWidth - LeeeoSpace.touch - LeeeoSpace.sm).clamp(
-                    0.0,
-                    double.infinity,
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          const table = LedgerColumns.records;
+          final widths = table.widths(context, bounds.maxWidth);
+          if (widths != null) {
+            return Center(
+              child: table.row(widths, [
+                title,
+                tableCategory,
+                tableDate,
+                direction,
+                amount,
+              ]),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LayoutBuilder(
+                builder: (context, bounds) {
+                  final amountWidth =
+                      (bounds.maxWidth - LeeeoSpace.touch - LeeeoSpace.sm)
+                          .clamp(0.0, double.infinity);
+                  if (amount is AmountText &&
+                      !amount.fitsWidth(context, amountWidth)) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [title, amount],
+                    );
+                  }
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: title),
+                      const SizedBox(width: LeeeoSpace.sm),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: amountWidth),
+                        child: amount,
+                      ),
+                    ],
                   );
-              if (amount is AmountText &&
-                  !amount.fitsWidth(context, amountWidth)) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [title, amount],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: title),
-                  const SizedBox(width: LeeeoSpace.sm),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: amountWidth),
-                    child: amount,
-                  ),
-                ],
-              );
-            },
-          ),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: LeeeoSpace.sm,
-            children: [meta, direction],
-          ),
-        ],
+                },
+              ),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: LeeeoSpace.sm,
+                children: [meta, direction],
+              ),
+            ],
+          );
+        },
       ),
     );
     return LedgerGroupRow(
       first: firstInGroup,
       last: lastInGroup,
       onTap: details,
+      decorative: _record == null,
       child: content,
     );
   }

@@ -2,6 +2,107 @@ import 'package:flutter/material.dart';
 import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:provider/provider.dart';
 
+/// Keeps the existing Scaffold and its scroll state alive on window resize.
+class AppFrame extends StatelessWidget {
+  static const breakpoint = 1024.0;
+  static const contentWidth = 960.0;
+  static const _navigationWidth = 176.0;
+
+  final int? index;
+  final bool secondary;
+  final Widget child;
+
+  const AppFrame({
+    super.key,
+    this.index,
+    this.secondary = false,
+    required this.child,
+  });
+
+  static bool isWide(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= breakpoint;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = isWide(context);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return ColoredBox(
+      color: theme.scaffoldBackgroundColor,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (wide)
+            FocusTraversalGroup(
+              child: DecoratedBox(
+                key: const ValueKey('app-side-navigation'),
+                decoration: BoxDecoration(
+                  border: Border(
+                    right: BorderSide(color: colors.outlineVariant),
+                  ),
+                ),
+                child: NavigationRail(
+                  backgroundColor: colors.surface,
+                  extended: true,
+                  scrollable: true,
+                  minExtendedWidth: _navigationWidth,
+                  selectedIndex: index,
+                  leading: Padding(
+                    padding: const EdgeInsets.all(LeeeoSpace.lg),
+                    child: Text('상부상조', style: theme.textTheme.titleMedium),
+                  ),
+                  indicatorColor: colors.primaryContainer,
+                  selectedLabelTextStyle: theme.textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    decoration: TextDecoration.underline,
+                    color: colors.onSurface,
+                  ),
+                  unselectedLabelTextStyle: theme.textTheme.labelLarge
+                      ?.copyWith(color: colors.onSurfaceVariant),
+                  onDestinationSelected: (selected) {
+                    final route = AppNavigation.routes[selected];
+                    if (secondary) {
+                      Navigator.pushNamedAndRemoveUntil(
+                        context,
+                        route,
+                        (_) => false,
+                      );
+                    } else if (selected != index) {
+                      Navigator.pushReplacementNamed(context, route);
+                    }
+                  },
+                  destinations: [
+                    for (final destination in AppNavigation.destinations)
+                      NavigationRailDestination(
+                        icon: destination.buildIcon(false),
+                        selectedIcon: destination.buildIcon(true),
+                        label: Text(destination.label),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: LeeeoSpace.sm,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          Expanded(
+            key: const ValueKey('app-page'),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: wide ? contentWidth : double.infinity,
+                ),
+                child: FocusTraversalGroup(child: child),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class PageBody extends StatelessWidget {
   final Widget child;
   final double maxWidth;
@@ -31,42 +132,46 @@ class AppNavigation extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => LeeeoNavigationBar(
-    selectedIndex: index,
-    hapticsEnabled:
-        context.watch<LeeeoTabHapticsController?>()?.enabled ?? false,
-    onDestinationSelected: (selected) {
-      if (selected != index) {
-        Navigator.pushReplacementNamed(context, routes[selected]);
-      }
-    },
-    destinations: const [
-      LeeeoDestination(
-        key: ValueKey('nav-home'),
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home_rounded,
-        label: '홈',
-      ),
-      LeeeoDestination(
-        key: ValueKey('nav-records'),
-        icon: Icons.history_outlined,
-        selectedIcon: Icons.history_rounded,
-        label: '기록',
-      ),
-      LeeeoDestination(
-        key: ValueKey('nav-people'),
-        icon: Icons.people_outline,
-        selectedIcon: Icons.people,
-        label: '사람',
-      ),
-      LeeeoDestination(
-        key: ValueKey('nav-review'),
-        icon: Icons.insights_outlined,
-        selectedIcon: Icons.insights,
-        label: '돌아보기',
-      ),
-    ],
-  );
+  Widget build(BuildContext context) => AppFrame.isWide(context)
+      ? const SizedBox.shrink()
+      : LeeeoNavigationBar(
+          selectedIndex: index,
+          hapticsEnabled:
+              context.watch<LeeeoTabHapticsController?>()?.enabled ?? false,
+          onDestinationSelected: (selected) {
+            if (selected != index) {
+              Navigator.pushReplacementNamed(context, routes[selected]);
+            }
+          },
+          destinations: destinations,
+        );
+
+  static const destinations = [
+    LeeeoDestination(
+      key: ValueKey('nav-home'),
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+      label: '홈',
+    ),
+    LeeeoDestination(
+      key: ValueKey('nav-records'),
+      icon: Icons.history_outlined,
+      selectedIcon: Icons.history_rounded,
+      label: '기록',
+    ),
+    LeeeoDestination(
+      key: ValueKey('nav-people'),
+      icon: Icons.people_outline,
+      selectedIcon: Icons.people,
+      label: '사람',
+    ),
+    LeeeoDestination(
+      key: ValueKey('nav-review'),
+      icon: Icons.insights_outlined,
+      selectedIcon: Icons.insights,
+      label: '돌아보기',
+    ),
+  ];
 }
 
 class AppEmptyState extends StatelessWidget {

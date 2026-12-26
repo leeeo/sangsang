@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -65,7 +66,9 @@ class _BackupScreenState extends State<BackupScreen> {
       // Don't show a reminder unless the ledger is known to have records.
     }
     return shouldRemindWebBackup(
-      hasRecords: hasRecords, lastBackup: await lastBackup, now: DateTime.now(),
+      hasRecords: hasRecords,
+      lastBackup: await lastBackup,
+      now: DateTime.now(),
     );
   }
 
@@ -76,12 +79,17 @@ class _BackupScreenState extends State<BackupScreen> {
 
   void _snack(String msg, {bool error = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg, style: error
-          ? TextStyle(color: Theme.of(context).colorScheme.onError)
-          : null),
-      backgroundColor: error ? Theme.of(context).colorScheme.error : null,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          msg,
+          style: error
+              ? TextStyle(color: Theme.of(context).colorScheme.onError)
+              : null,
+        ),
+        backgroundColor: error ? Theme.of(context).colorScheme.error : null,
+      ),
+    );
   }
 
   Future<void> _exportJson() async {
@@ -123,17 +131,18 @@ class _BackupScreenState extends State<BackupScreen> {
     try {
       final csv = await _store.exportTransactionsCsv();
       if (kIsWeb) {
-        downloadTextFile('sangsang-거래내역-${_todayStamp()}.csv', '\uFEFF$csv', 'text/csv;charset=utf-8');
+        downloadTextFile(
+          'sangsang-거래내역-${_todayStamp()}.csv',
+          '\uFEFF$csv',
+          'text/csv;charset=utf-8',
+        );
         return;
       }
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/sangsang-마음기록-${_todayStamp()}.csv');
       // BOM 추가 → 엑셀이 한글을 깨짐 없이 인식
       await file.writeAsString('\uFEFF$csv');
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        subject: '상부상조 주고받은 기록',
-      );
+      await Share.shareXFiles([XFile(file.path)], subject: '상부상조 주고받은 기록');
     } catch (e) {
       debugPrint('CSV export failed: ${e.runtimeType}');
       _snack('기록 파일을 만들지 못했어요. 다시 시도해 주세요.', error: true);
@@ -148,9 +157,10 @@ class _BackupScreenState extends State<BackupScreen> {
       final data = await _store.exportBackup();
       final parts = BackupQr.encode(BackupFormat.encode(data));
       if (!mounted) return;
-      await Navigator.push<void>(context, MaterialPageRoute(
-        builder: (_) => BackupQrDisplay(parts: parts),
-      ));
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(builder: (_) => BackupQrDisplay(parts: parts)),
+      );
     } on FormatException catch (e) {
       _snack(e.message, error: true);
     } catch (_) {
@@ -161,9 +171,10 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Future<void> _scanQr() async {
-    final bytes = await Navigator.push<Uint8List>(context, MaterialPageRoute(
-      builder: (_) => const BackupQrScanner(),
-    ));
+    final bytes = await Navigator.push<Uint8List>(
+      context,
+      MaterialPageRoute(builder: (_) => const BackupQrScanner()),
+    );
     if (bytes != null && mounted) await _importJson(bytes);
   }
 
@@ -176,7 +187,11 @@ class _BackupScreenState extends State<BackupScreen> {
       } else {
         final file = await pickImportFile(['json']);
         if (file == null || !mounted) return;
-        bytes = await readImportFile(file, BackupFormat.maxBytes, BackupFormat.tooLarge);
+        bytes = await readImportFile(
+          file,
+          BackupFormat.maxBytes,
+          BackupFormat.tooLarge,
+        );
       }
       await _restoreBackup(bytes);
     } on FormatException catch (e) {
@@ -197,10 +212,14 @@ class _BackupScreenState extends State<BackupScreen> {
       builder: (_) => AlertDialog(
         title: const Text('백업 복원'),
         content: Text(
-            '새 기록 ${preview.added}건을 추가하고, 같은 기록 ${preview.overwritten}건을 덮어써요.\n'
-            '백업에 있는 프로필도 바뀔 수 있어요. 계속할까요?'),
+          '새 기록 ${preview.added}건을 추가하고, 같은 기록 ${preview.overwritten}건을 덮어써요.\n'
+          '백업에 있는 프로필도 바뀔 수 있어요. 계속할까요?',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('취소')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('취소'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
@@ -226,128 +245,149 @@ class _BackupScreenState extends State<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('기록 보관'),
-      ),
-      body: PageBody(maxWidth: 640, child: Stack(
-        children: [
-          ListView(
-            padding: const EdgeInsets.all(16),
+    return AppFrame(
+      secondary: true,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('기록 보관')),
+        body: PageBody(
+          maxWidth: 640,
+          child: Stack(
             children: [
-              if (_showWebStorage)
-                FutureBuilder(
-                  future: _webBackupReminder,
-                  builder: (context, snapshot) {
-                    return _WebStorageNotice(
-                      remind: snapshot.data ?? false,
-                      onExport: _busy ? null : _exportJson,
-                    );
-                  },
-                )
-              else
-                const _Notice(),
-              const SizedBox(height: 16),
-              const _Section(
-                title: '다른 기기로 옮기기',
+              ListView(
+                padding: const EdgeInsets.all(LeeeoSpace.lg),
                 children: [
-                  Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      '1. 원래 기기에서 JSON 백업을 만들어요.\n'
-                      '2. 그 파일을 새 기기로 옮겨요.\n'
-                      '3. 새 기기의 기록 보관에서 백업 파일로 복원해요.\n\n'
-                      '웹과 Android 앱에서 같은 파일을 써요. '
-                      '웹 화면의 백업 QR을 Android 앱으로 찍어 옮길 수도 있어요.',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const AndroidAppCard(),
-              if (kIsWeb || defaultTargetPlatform == TargetPlatform.android)
-                _Section(title: 'QR로 옮기기', children: [
-                  _ActionTile(
-                    icon: Icons.qr_code_2,
-                    color: Theme.of(context).colorScheme.primary,
-                    title: kIsWeb ? '백업 QR 보여주기' : '백업 QR 찍기',
-                    subtitle: kIsWeb ? 'Android 앱으로 찍어 옮겨요' : '웹에 표시된 QR을 찍어요',
-                    onTap: _busy ? null : kIsWeb ? _showQr : _scanQr,
-                  ),
-                ]),
-              const SizedBox(height: 16),
-              _Section(title: '내보내기', children: [
-                _ActionTile(
-                  icon: Icons.backup_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                  title: '기록 백업 파일 만들기',
-                  subtitle: '기기를 바꿔도 복원할 수 있는 JSON 파일',
-                  onTap: _busy ? null : _exportJson,
-                ),
-                const Divider(height: 1),
-                _ActionTile(
-                  icon: Icons.table_chart_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                  title: '주고받은 기록 내려받기',
-                  subtitle: '엑셀에서 보는 CSV 파일 · 앱 복원용은 아니에요',
-                  onTap: _busy ? null : _exportCsv,
-                ),
-              ]),
-              const SizedBox(height: 16),
-              _Section(title: '가져오기', children: [
-                _ActionTile(
-                  icon: Icons.playlist_add_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                  title: '엑셀·CSV로 기록 추가하기',
-                  subtitle: '한꺼번에 추가할 기록과 중복·오류를 먼저 확인',
-                  onTap: _busy ? null : () async {
-                    await Navigator.push<void>(context, MaterialPageRoute(
-                      builder: (_) => LedgerImportScreen(store: _store),
-                    ));
-                  },
-                ),
-                const Divider(height: 1),
-                _ActionTile(
-                  icon: Icons.restore_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                  title: '백업 파일로 복원하기',
-                  subtitle: '8MB 이하의 백업(.json) · 최대 20,000개 항목',
-                  onTap: _busy ? null : _importJson,
-                ),
-              ]),
-            ],
-          ),
-          if (_busy)
-            Container(
-              color: Colors.black.withAlpha(30),
-              child: const Center(child: Card(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                  _Section(
+                    title: '백업 및 복원',
                     children: [
-                      Text('백업 파일을 처리하는 중이에요.'),
-                      SizedBox(height: 16),
-                      DelayedSpinner(),
+                      Padding(
+                        padding: const EdgeInsets.all(LeeeoSpace.md),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: LeeeoSpace.sm,
+                              ),
+                            ),
+                            onPressed: _busy ? null : _exportJson,
+                            icon: const Icon(Icons.backup_outlined),
+                            label: const Text('기록 백업 파일 만들기'),
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      _ActionTile(
+                        icon: Icons.restore_outlined,
+                        title: '백업 파일로 복원하기',
+                        subtitle: '8MB 이하의 백업(.json) · 최대 20,000개 항목',
+                        onTap: _busy ? null : _importJson,
+                      ),
                     ],
                   ),
+                  const SizedBox(height: LeeeoSpace.lg),
+                  if (_showWebStorage)
+                    FutureBuilder(
+                      future: _webBackupReminder,
+                      builder: (context, snapshot) {
+                        return _WebStorageNotice(
+                          remind: snapshot.data ?? false,
+                        );
+                      },
+                    )
+                  else
+                    const _Notice(),
+                  const SizedBox(height: LeeeoSpace.lg),
+                  _Section(
+                    title: '엑셀·CSV',
+                    children: [
+                      _ActionTile(
+                        icon: Icons.table_chart_outlined,
+                        title: '주고받은 기록 내려받기',
+                        subtitle: '엑셀에서 보는 CSV 파일 · 앱 복원용은 아니에요',
+                        onTap: _busy ? null : _exportCsv,
+                      ),
+                      const Divider(height: 1),
+                      _ActionTile(
+                        icon: Icons.playlist_add_outlined,
+                        title: '엑셀·CSV로 기록 추가하기',
+                        subtitle: '한꺼번에 추가할 기록과 중복·오류를 먼저 확인',
+                        onTap: _busy
+                            ? null
+                            : () async {
+                                await Navigator.push<void>(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        LedgerImportScreen(store: _store),
+                                  ),
+                                );
+                              },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: LeeeoSpace.lg),
+                  _Section(
+                    title: '다른 기기로 옮기기',
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.all(LeeeoSpace.md),
+                        child: Text(
+                          '원래 기기에서 만든 JSON 파일을 새 기기에 옮긴 뒤 복원하세요. '
+                          '웹과 Android에서 같은 파일을 쓸 수 있어요.',
+                        ),
+                      ),
+                      if (kIsWeb ||
+                          defaultTargetPlatform == TargetPlatform.android) ...[
+                        const Divider(height: 1),
+                        _ActionTile(
+                          icon: Icons.qr_code_2,
+                          title: kIsWeb ? '백업 QR 보여주기' : '백업 QR 찍기',
+                          subtitle: kIsWeb
+                              ? 'Android 앱으로 찍어 옮겨요'
+                              : '웹에 표시된 QR을 찍어요',
+                          onTap: _busy
+                              ? null
+                              : kIsWeb
+                              ? _showQr
+                              : _scanQr,
+                        ),
+                      ],
+                    ],
+                  ),
+                  const AndroidAppCard(),
+                ],
+              ),
+              if (_busy)
+                Container(
+                  color: Colors.black.withAlpha(30),
+                  child: const Center(
+                    child: Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('백업 파일을 처리하는 중이에요.'),
+                            SizedBox(height: 16),
+                            DelayedSpinner(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              )),
-            ),
-        ],
-      )),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
 class _WebStorageNotice extends StatelessWidget {
-  const _WebStorageNotice({
-    required this.remind,
-    required this.onExport,
-  });
+  const _WebStorageNotice({required this.remind});
 
   final bool remind;
-  final VoidCallback? onExport;
 
   @override
   Widget build(BuildContext context) {
@@ -379,14 +419,15 @@ class _WebStorageNotice extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 4,
                 children: [
-                  OutlinedButton(onPressed: onExport, child: const Text('JSON 백업 만들기')),
                   if (guide != null)
                     TextButton(
                       onPressed: () => showDialog<void>(
                         context: context,
                         builder: (context) => AlertDialog(
                           title: const Text('홈 화면에 추가하기'),
-                          content: Text('$guide\n\n이 기능은 다시 열기 쉽게 해 줘요. 장부를 옮길 때는 JSON 백업을 써 주세요.'),
+                          content: Text(
+                            '$guide\n\n이 기능은 다시 열기 쉽게 해 줘요. 장부를 옮길 때는 JSON 백업을 써 주세요.',
+                          ),
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(context),
@@ -416,12 +457,16 @@ class _Notice extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(LeeeoRadius.medium),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, color: Theme.of(context).colorScheme.onPrimaryContainer, size: 22),
+          Icon(
+            Icons.info_outline,
+            color: Theme.of(context).colorScheme.onPrimaryContainer,
+            size: 22,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -430,7 +475,11 @@ class _Notice extends StatelessWidget {
               '휴대폰 분실·앱 삭제·브라우저 데이터 삭제 시 '
               '백업 없이는 복구할 수 없어요.\n'
               '파일에는 이름과 금액 등 기록이 들어 있으니 안전한 곳에 보관해 주세요.',
-              style: TextStyle(fontSize: 15, color: Theme.of(context).colorScheme.onPrimaryContainer, height: 1.5),
+              style: TextStyle(
+                fontSize: 15,
+                color: Theme.of(context).colorScheme.onPrimaryContainer,
+                height: 1.5,
+              ),
             ),
           ),
         ],
@@ -451,16 +500,22 @@ class _Section extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(title,
-              style: TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface)),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(16),
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
-          child: Column(children: children),
+        ),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
         ),
       ],
     );
@@ -469,13 +524,11 @@ class _Section extends StatelessWidget {
 
 class _ActionTile extends StatelessWidget {
   final IconData icon;
-  final Color color;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
   const _ActionTile({
     required this.icon,
-    required this.color,
     required this.title,
     required this.subtitle,
     required this.onTap,
@@ -483,17 +536,25 @@ class _ActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      leading: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(color: color.withAlpha(28), borderRadius: BorderRadius.circular(12)),
-        child: Icon(icon, color: color),
+      minTileHeight: LeeeoSpace.touch,
+      minLeadingWidth: LeeeoSpace.lg,
+      horizontalTitleGap: LeeeoSpace.sm,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: LeeeoSpace.md,
+        vertical: LeeeoSpace.xs,
       ),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17)),
-      subtitle: Text(subtitle, style: TextStyle(fontSize: 14, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      trailing: Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      leading: Icon(icon, color: colors.primary),
+      title: Text(title, style: theme.textTheme.titleSmall),
+      subtitle: Text(
+        subtitle,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: colors.onSurfaceVariant,
+        ),
+      ),
+      trailing: Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
       onTap: onTap,
     );
   }

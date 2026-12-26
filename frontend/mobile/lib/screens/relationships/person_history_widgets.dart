@@ -4,6 +4,7 @@ import 'package:leeeo_app_core/leeeo_app_core.dart';
 import '../../core/app_theme.dart';
 import '../../models/person_history.dart';
 import '../../widgets/amount_text.dart';
+import '../../widgets/ledger_columns.dart';
 import '../../widgets/ledger_group_row.dart';
 
 String? personRelationLabel(String? value) =>
@@ -44,27 +45,6 @@ class CompactPersonRow extends StatelessWidget {
         (person.relationship == null ? '기록에만 있는 이름' : '');
     final number = person.sameNameNumber;
 
-    Widget total(bool sent) {
-      final amount = sent ? person.sent : person.received;
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          ExcludeSemantics(child: Text(sent ? '보낸' : '받은', style: secondary)),
-          const SizedBox(width: LeeeoSpace.xs),
-          Expanded(
-            child: AmountText(
-              amount: amount,
-              isExpense: sent,
-              fontSize: LeeeoType.small,
-              fontWeight: amount == 0 ? FontWeight.w400 : FontWeight.w600,
-              quiet: amount == 0,
-            ),
-          ),
-        ],
-      );
-    }
-
     final name = Text(
       person.displayName,
       maxLines: 1,
@@ -99,19 +79,35 @@ class CompactPersonRow extends StatelessWidget {
         ),
         child: LayoutBuilder(
           builder: (context, bounds) {
-            const minimumColumnWidth = 12 * LeeeoSpace.md;
-            final scale =
-                MediaQuery.textScalerOf(context).scale(LeeeoType.small) /
-                LeeeoType.small;
-            final stack =
-                bounds.maxWidth <
-                2 * minimumColumnWidth * scale + LeeeoSpace.md;
+            final stack = PersonAmountColumns.stacks(context, bounds.maxWidth);
             final relationText = Text(
               relation,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: secondary,
             );
+            const table = LedgerColumns.people;
+            final widths = table.widths(context, bounds.maxWidth);
+            if (widths != null) {
+              return Center(
+                child: table.row(widths, [
+                  if (number == null)
+                    name
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        name,
+                        Text('같은 이름의 사람 $number', style: secondary),
+                      ],
+                    ),
+                  relationText,
+                  recent,
+                  personAmount(person.sent, sent: true),
+                  personAmount(person.received, sent: false),
+                ]),
+              );
+            }
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -148,17 +144,7 @@ class CompactPersonRow extends StatelessWidget {
                       chevron,
                     ],
                   ),
-                if (stack) ...[
-                  total(true),
-                  total(false),
-                ] else
-                  Row(
-                    children: [
-                      Expanded(child: total(true)),
-                      const SizedBox(width: LeeeoSpace.md),
-                      Expanded(child: total(false)),
-                    ],
-                  ),
+                PersonAmountColumns(person: person),
                 if (number != null) Text('같은 이름의 사람 $number', style: secondary),
               ],
             );
@@ -168,6 +154,84 @@ class CompactPersonRow extends StatelessWidget {
     );
   }
 }
+
+class PersonAmountColumns extends StatelessWidget {
+  final PersonHistory person;
+  final bool showCounts;
+
+  const PersonAmountColumns({
+    super.key,
+    required this.person,
+    this.showCounts = false,
+  });
+
+  static bool stacks(BuildContext context, double width) {
+    const minimumColumnWidth = 12 * LeeeoSpace.md;
+    final scale =
+        MediaQuery.textScalerOf(context).scale(LeeeoType.small) /
+        LeeeoType.small;
+    return width < 2 * minimumColumnWidth * scale + LeeeoSpace.md;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final secondary = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    Widget total(bool sent) {
+      final amount = sent ? person.sent : person.received;
+      final count = sent ? person.sentCount : person.receivedCount;
+      final label = sent ? '보낸' : '받은';
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              ExcludeSemantics(child: Text(label, style: secondary)),
+              const SizedBox(width: LeeeoSpace.xs),
+              Expanded(child: personAmount(amount, sent: sent)),
+            ],
+          ),
+          if (showCounts)
+            Text(
+              '$count건',
+              semanticsLabel: '$label 마음 $count건',
+              textAlign: TextAlign.end,
+              style: secondary,
+            ),
+        ],
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final sent = total(true);
+        final received = total(false);
+        return stacks(context, bounds.maxWidth)
+            ? Column(children: [sent, received])
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: sent),
+                  const SizedBox(width: LeeeoSpace.md),
+                  Expanded(child: received),
+                ],
+              );
+      },
+    );
+  }
+}
+
+AmountText personAmount(double amount, {required bool sent}) => AmountText(
+  amount: amount,
+  isExpense: sent,
+  fontSize: LeeeoType.small,
+  fontWeight: amount == 0 ? FontWeight.w400 : FontWeight.w600,
+  quiet: amount == 0,
+);
 
 class PersonIdentity extends StatelessWidget {
   final PersonHistory person;
@@ -196,7 +260,9 @@ class PersonIdentity extends StatelessWidget {
                 header: true,
                 child: Text(
                   person.displayName,
-                  style: theme.textTheme.titleMedium,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               if (label?.isNotEmpty ?? false)
@@ -215,8 +281,9 @@ class PersonIdentity extends StatelessWidget {
 
 class PersonTotals extends StatelessWidget {
   final PersonHistory person;
+  final bool compact;
 
-  const PersonTotals(this.person, {super.key});
+  const PersonTotals(this.person, {super.key, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -238,23 +305,43 @@ class PersonTotals extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 16,
-            runSpacing: 8,
-            children: [
-              Text(
-                '보낸 마음 ${formatKRW(person.sent)} · ${person.sentCount}건',
-                style: TextStyle(color: AppColors.sentOf(context)),
-              ),
-              Text(
-                '받은 마음 ${formatKRW(person.received)} · ${person.receivedCount}건',
-                style: TextStyle(color: AppColors.receivedOf(context)),
-              ),
-            ],
-          ),
+          if (compact)
+            PersonAmountColumns(person: person, showCounts: true)
+          else
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                Text(
+                  '보낸 마음 ${formatKRW(person.sent)} · ${person.sentCount}건',
+                  style: TextStyle(color: AppColors.sentOf(context)),
+                ),
+                Text(
+                  '받은 마음 ${formatKRW(person.received)} · ${person.receivedCount}건',
+                  style: TextStyle(color: AppColors.receivedOf(context)),
+                ),
+              ],
+            ),
           const SizedBox(height: 8),
-          Text(summary, style: theme.textTheme.bodySmall),
-          if (hint != null) ...[
+          if (compact)
+            Wrap(
+              spacing: LeeeoSpace.sm,
+              runSpacing: LeeeoSpace.xs,
+              children: [
+                Text(summary, style: theme.textTheme.bodySmall),
+                if (hint != null)
+                  Text(
+                    hint,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            )
+          else
+            Text(summary, style: theme.textTheme.bodySmall),
+          if (!compact && hint != null) ...[
             const SizedBox(height: 8),
             DecoratedBox(
               decoration: BoxDecoration(
