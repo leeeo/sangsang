@@ -12,8 +12,9 @@
         "minimum_actual_installs": 12
       },
       "previous_release": {
-        "version_code": 7,
-        "version_name": "1.1.6",
+        "version_code": 10,
+        "version_name": "1.1.7",
+        "highest_uploaded_version_code": 11,
         "permissions": [
           "android.permission.POST_NOTIFICATIONS",
           "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -202,6 +203,9 @@
         }
       },
       "features_released": {
+        "record_person_required": [
+          "기록할 때 누구에게 보냈는지, 누구에게 받았는지를 먼저 묻습니다. 이름을 모르면 '이름을 몰라요'를 고를 수 있습니다."
+        ],
         "wedding_reception_local_ledger": [
           "축의대 모드에서 축의금과 식권, 인계 내역을 기기에 기록하고 CSV로 저장할 수 있습니다. 확인을 마친 축의금 기록은 일반 장부로 옮길 수 있습니다."
         ],
