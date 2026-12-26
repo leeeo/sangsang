@@ -144,9 +144,9 @@ async def scenario(browser, url, downloads):
     print("통과: 워커가 사라진 뒤 프로필 저장")
 
     await run("location.hash = '#/backup'")
-    await run("__wait(() => __find('기록 백업 파일 만들기'))")
+    await run("__wait(() => __find('백업 파일 만들기'))")
     await browser.kill_shared_worker()
-    await run("__find('기록 백업 파일 만들기').click()")
+    await run("__find('백업 파일 만들기').click()")
     started = await browser.event("Browser.downloadWillBegin")
     await browser.event("Browser.downloadProgress", lambda p: p["state"] == "completed")
     backup = json.loads((downloads / started["suggestedFilename"]).read_text(encoding="utf-8"))
@@ -158,7 +158,7 @@ async def scenario(browser, url, downloads):
     await run("location.hash = '#/home'")
     await run("__wait(() => __find('축의대 모드'))")
     await run("location.hash = '#/backup'")
-    await run("__wait(() => __find('기록 백업 파일 만들기'))")
+    await run("__wait(() => __find('백업 파일 만들기'))")
     workers = [t for t in (await browser.send("Target.getTargets"))["targetInfos"] if t["type"] == "shared_worker"]
     worker = (await browser.send("Target.attachToTarget", targetId=workers[0]["targetId"], flatten=True))["sessionId"]
     # 일반 작업으로 10초 바쁘게 만들고 DevTools 연결은 뗀다(붙어 있으면 종료가 루프 뒤로 밀린다).
@@ -168,7 +168,7 @@ async def scenario(browser, url, downloads):
     while not browser.events.empty():
         browser.events.get_nowait()
     await run("window.__liveness = new Promise(resolve => { window.__asked = resolve; }); 0")
-    await run("__find('기록 백업 파일 만들기').click()")
+    await run("__find('백업 파일 만들기').click()")
     await run("__liveness")
     await browser.kill_shared_worker()
     await browser.event("Browser.downloadWillBegin")
