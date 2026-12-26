@@ -16,6 +16,8 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppFrame(
     secondary: true,
+    utilityRoute: '/settings',
+    maxContentWidth: 640,
     child: LeeeoSettingsScreen(
       config: context.read<LeeeoAppConfig>(),
       themeController: context.read<ThemeModeController>(),

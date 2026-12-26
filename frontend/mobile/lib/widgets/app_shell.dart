@@ -2,20 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:provider/provider.dart';
 
+import '../core/app_config.dart';
+
 /// Keeps the existing Scaffold and its scroll state alive on window resize.
 class AppFrame extends StatelessWidget {
   static const breakpoint = 1024.0;
   static const contentWidth = 960.0;
   static const _navigationWidth = 176.0;
+  static const pageInset = LeeeoSpace.lg + LeeeoSpace.xs;
 
   final int? index;
   final bool secondary;
+  final String? utilityRoute;
+  final double maxContentWidth;
   final Widget child;
 
   const AppFrame({
     super.key,
     this.index,
     this.secondary = false,
+    this.utilityRoute,
+    this.maxContentWidth = contentWidth,
     required this.child,
   });
 
@@ -26,7 +33,6 @@ class AppFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = isWide(context);
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     return ColoredBox(
       color: theme.scaffoldBackgroundColor,
       child: Row(
@@ -34,55 +40,10 @@ class AppFrame extends StatelessWidget {
         children: [
           if (wide)
             FocusTraversalGroup(
-              child: DecoratedBox(
-                key: const ValueKey('app-side-navigation'),
-                decoration: BoxDecoration(
-                  border: Border(
-                    right: BorderSide(color: colors.outlineVariant),
-                  ),
-                ),
-                child: NavigationRail(
-                  backgroundColor: colors.surface,
-                  extended: true,
-                  scrollable: true,
-                  minExtendedWidth: _navigationWidth,
-                  selectedIndex: index,
-                  leading: Padding(
-                    padding: const EdgeInsets.all(LeeeoSpace.lg),
-                    child: Text('상부상조', style: theme.textTheme.titleMedium),
-                  ),
-                  indicatorColor: colors.primaryContainer,
-                  selectedLabelTextStyle: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    decoration: TextDecoration.underline,
-                    color: colors.onSurface,
-                  ),
-                  unselectedLabelTextStyle: theme.textTheme.labelLarge
-                      ?.copyWith(color: colors.onSurfaceVariant),
-                  onDestinationSelected: (selected) {
-                    final route = AppNavigation.routes[selected];
-                    if (secondary) {
-                      Navigator.pushNamedAndRemoveUntil(
-                        context,
-                        route,
-                        (_) => false,
-                      );
-                    } else if (selected != index) {
-                      Navigator.pushReplacementNamed(context, route);
-                    }
-                  },
-                  destinations: [
-                    for (final destination in AppNavigation.destinations)
-                      NavigationRailDestination(
-                        icon: destination.buildIcon(false),
-                        selectedIcon: destination.buildIcon(true),
-                        label: Text(destination.label),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: LeeeoSpace.sm,
-                        ),
-                      ),
-                  ],
-                ),
+              child: _SideNavigation(
+                index: index,
+                secondary: secondary,
+                utilityRoute: utilityRoute,
               ),
             ),
           Expanded(
@@ -91,13 +52,132 @@ class AppFrame extends StatelessWidget {
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: wide ? contentWidth : double.infinity,
+                  maxWidth: wide ? maxContentWidth : double.infinity,
                 ),
                 child: FocusTraversalGroup(child: child),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SideNavigation extends StatelessWidget {
+  final int? index;
+  final bool secondary;
+  final String? utilityRoute;
+
+  const _SideNavigation({
+    required this.index,
+    required this.secondary,
+    required this.utilityRoute,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    Widget entry(LeeeoDestination destination, String route, {int? main}) {
+      final selected = main != null ? main == index : route == utilityRoute;
+      return Semantics(
+        selected: selected,
+        child: ListTile(
+          key: ValueKey('side$route'),
+          minTileHeight: LeeeoSpace.touch,
+          contentPadding: const EdgeInsets.symmetric(horizontal: LeeeoSpace.lg),
+          horizontalTitleGap: LeeeoSpace.md,
+          minLeadingWidth: LeeeoSpace.xl,
+          selected: selected,
+          selectedTileColor: colors.primaryContainer,
+          selectedColor: colors.onPrimaryContainer,
+          focusColor: colors.primary.withAlpha(64),
+          leading: destination.buildIcon(selected),
+          title: Text(
+            destination.label,
+            style: TextStyle(
+              fontWeight: selected ? FontWeight.w700 : null,
+              decoration: selected ? TextDecoration.underline : null,
+            ),
+          ),
+          onTap: () {
+            if (main == null) {
+              if (selected) return;
+              if (utilityRoute == null) {
+                Navigator.pushNamed(context, route);
+              } else {
+                Navigator.pushReplacementNamed(context, route);
+              }
+            } else if (secondary) {
+              Navigator.pushNamedAndRemoveUntil(context, route, (_) => false);
+            } else if (!selected) {
+              Navigator.pushReplacementNamed(context, route);
+            }
+          },
+        ),
+      );
+    }
+
+    return SizedBox(
+      key: const ValueKey('app-side-navigation'),
+      width: AppFrame._navigationWidth,
+      child: Material(
+        color: colors.surface,
+        child: SafeArea(
+          right: false,
+          child: SingleChildScrollView(
+            // Do not attach to the page's primary scroll controller.
+            primary: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(LeeeoSpace.lg),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: LeeeoSpace.xl,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Image.asset(
+                            'assets/brand/home-mark.png',
+                            width: LeeeoSpace.xl,
+                            height: LeeeoSpace.xl,
+                            excludeFromSemantics: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: LeeeoSpace.md),
+                      Flexible(
+                        child: Text('상부상조', style: theme.textTheme.titleMedium),
+                      ),
+                    ],
+                  ),
+                ),
+                for (final (i, destination)
+                    in AppNavigation.destinations.indexed)
+                  entry(destination, AppNavigation.routes[i], main: i),
+                const Divider(indent: LeeeoSpace.lg, endIndent: LeeeoSpace.lg),
+                if (AppConfig.isLocal)
+                  entry(
+                    const LeeeoDestination(
+                      icon: Icons.backup_outlined,
+                      label: '기록 보관',
+                    ),
+                    '/backup',
+                  ),
+                entry(
+                  const LeeeoDestination(
+                    icon: Icons.settings_outlined,
+                    label: '설정',
+                  ),
+                  '/settings',
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

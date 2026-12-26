@@ -16,6 +16,7 @@ import '../../data/backup_qr.dart';
 import '../../data/local_store.dart';
 import '../../data/web_backup_reminder.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/category_provider.dart';
 import '../../widgets/android_app_card.dart';
 import '../../widgets/app_shell.dart';
 import '../../widgets/delayed_spinner.dart';
@@ -235,8 +236,14 @@ class _BackupScreenState extends State<BackupScreen> {
 
     // async gap 전에 context 의존 객체를 미리 확보
     final auth = context.read<AuthProvider>();
+    final categories = context.read<CategoryProvider>();
     final navigator = Navigator.of(context);
     final count = await _store.importBackup(data);
+    try {
+      await categories.reloadAfterRestore();
+    } catch (_) {
+      // The write succeeded; the home screen can retry the empty cache.
+    }
     await auth.fetchMe();
     if (!mounted) return;
     _snack('기록 $count건을 복원했어요.');
@@ -247,6 +254,8 @@ class _BackupScreenState extends State<BackupScreen> {
   Widget build(BuildContext context) {
     return AppFrame(
       secondary: true,
+      utilityRoute: '/backup',
+      maxContentWidth: 640,
       child: Scaffold(
         appBar: AppBar(title: const Text('기록 보관')),
         body: PageBody(
@@ -271,7 +280,7 @@ class _BackupScreenState extends State<BackupScreen> {
                             ),
                             onPressed: _busy ? null : _exportJson,
                             icon: const Icon(Icons.backup_outlined),
-                            label: const Text('기록 백업 파일 만들기'),
+                            label: const Text('백업 파일 만들기'),
                           ),
                         ),
                       ),
@@ -279,7 +288,7 @@ class _BackupScreenState extends State<BackupScreen> {
                       _ActionTile(
                         icon: Icons.restore_outlined,
                         title: '백업 파일로 복원하기',
-                        subtitle: '8MB 이하의 백업(.json) · 최대 20,000개 항목',
+                        subtitle: 'JSON · 8MB 이하 · 최대 20,000개 항목',
                         onTap: _busy ? null : _importJson,
                       ),
                     ],
@@ -303,7 +312,7 @@ class _BackupScreenState extends State<BackupScreen> {
                       _ActionTile(
                         icon: Icons.table_chart_outlined,
                         title: '주고받은 기록 내려받기',
-                        subtitle: '엑셀에서 보는 CSV 파일 · 앱 복원용은 아니에요',
+                        subtitle: '엑셀용 CSV · 앱 복원 불가',
                         onTap: _busy ? null : _exportCsv,
                       ),
                       const Divider(height: 1),
@@ -331,7 +340,7 @@ class _BackupScreenState extends State<BackupScreen> {
                     children: [
                       const Padding(
                         padding: EdgeInsets.all(LeeeoSpace.md),
-                        child: Text(
+                        child: _WordWrap(
                           '원래 기기에서 만든 JSON 파일을 새 기기에 옮긴 뒤 복원하세요. '
                           '웹과 Android에서 같은 파일을 쓸 수 있어요.',
                         ),
@@ -400,19 +409,19 @@ class _WebStorageNotice extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '장부는 지금 쓰는 브라우저에만 있어요. 다른 브라우저·기기나 '
-                '시크릿 창에서는 같은 장부가 열리지 않아요.',
+              const _WordWrap(
+                '장부는 이 브라우저에만 있어요. 다른 기기, 브라우저, '
+                '시크릿 창에서는 열 수 없어요.',
               ),
               const SizedBox(height: 8),
-              const Text(
+              const _WordWrap(
                 '브라우저 데이터를 지우면 JSON 백업 없이는 복구할 수 없어요. '
-                '백업 파일에는 이름과 금액이 들어 있으니 안전한 곳에 보관해 주세요.',
+                '이름과 금액이 담긴 백업 파일은 안전하게 보관하세요.',
               ),
               if (remind)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
-                  child: Text('시간이 날 때 JSON 백업을 한 번 만들어 두면 좋아요.'),
+                  child: _WordWrap('시간이 날 때 JSON 백업을 만들어 두세요.'),
                 ),
               const SizedBox(height: 8),
               Wrap(
@@ -469,16 +478,22 @@ class _Notice extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              '기록은 이 기기·브라우저에만 저장돼요. '
-              '백업한 JSON 파일로 복원할 수 있어요.\n'
-              '휴대폰 분실·앱 삭제·브라우저 데이터 삭제 시 '
-              '백업 없이는 복구할 수 없어요.\n'
-              '파일에는 이름과 금액 등 기록이 들어 있으니 안전한 곳에 보관해 주세요.',
-              style: TextStyle(
-                fontSize: 15,
+            child: DefaultTextStyle.merge(
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onPrimaryContainer,
-                height: 1.5,
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _WordWrap('기록은 이 기기나 브라우저에만 저장돼요.'),
+                  SizedBox(height: LeeeoSpace.xs),
+                  _WordWrap(
+                    '휴대폰 분실, 앱 삭제, 브라우저 데이터 삭제 시 '
+                    'JSON 백업 없이는 복구할 수 없어요.',
+                  ),
+                  SizedBox(height: LeeeoSpace.xs),
+                  _WordWrap('이름과 금액이 담긴 백업 파일은 안전하게 보관하세요.'),
+                ],
               ),
             ),
           ),
@@ -547,8 +562,8 @@ class _ActionTile extends StatelessWidget {
         vertical: LeeeoSpace.xs,
       ),
       leading: Icon(icon, color: colors.primary),
-      title: Text(title, style: theme.textTheme.titleSmall),
-      subtitle: Text(
+      title: _WordWrap(title, style: theme.textTheme.titleSmall),
+      subtitle: _WordWrap(
         subtitle,
         style: theme.textTheme.bodySmall?.copyWith(
           color: colors.onSurfaceVariant,
@@ -558,4 +573,22 @@ class _ActionTile extends StatelessWidget {
       onTap: onTap,
     );
   }
+}
+
+/// Like the home greeting, only wrap at the boundaries between words.
+class _WordWrap extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+
+  const _WordWrap(this.text, {this.style});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: text,
+    excludeSemantics: true,
+    child: Wrap(
+      spacing: LeeeoSpace.xs,
+      children: [for (final word in text.split(' ')) Text(word, style: style)],
+    ),
+  );
 }

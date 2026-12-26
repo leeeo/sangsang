@@ -12,6 +12,7 @@ class CategoryProvider extends ChangeNotifier {
 
   List<Category> _categories = [];
   bool _isLoading = false;
+  int _request = 0;
 
   List<Category> get categories => _categories;
   bool get isLoading => _isLoading;
@@ -22,11 +23,23 @@ class CategoryProvider extends ChangeNotifier {
   List<Category> get incomeCategories =>
       _categories.where((c) => c.type == 'income').toList();
 
-  String nameById(String id) =>
-      _categories.firstWhere((c) => c.id == id, orElse: () => Category(id: '', name: '분류 미지정', type: '', isSystem: false)).displayName;
+  String nameById(String id) => _categories
+      .firstWhere(
+        (c) => c.id == id,
+        orElse: () =>
+            Category(id: '', name: '분류 미지정', type: '', isSystem: false),
+      )
+      .displayName;
+
+  /// A backup can add categories while the app-wide cache is already warm.
+  Future<void> reloadAfterRestore() {
+    _categories = [];
+    return fetchCategories();
+  }
 
   Future<void> fetchCategories() async {
     if (_categories.isNotEmpty) return; // 캐시 활용
+    final request = ++_request;
     _isLoading = true;
     notifyListeners();
     try {
@@ -37,10 +50,14 @@ class CategoryProvider extends ChangeNotifier {
         final res = await apiClient.dio.get('/categories/');
         raw = res.data as List;
       }
-      _categories = raw.map((e) => Category.fromJson(e)).toList();
+      if (request == _request) {
+        _categories = raw.map((e) => Category.fromJson(e)).toList();
+      }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (request == _request) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 }

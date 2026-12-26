@@ -82,6 +82,7 @@ class _RelationshipListScreenState extends State<RelationshipListScreen> {
       index: 2,
       child: Scaffold(
         appBar: AppBar(
+          titleSpacing: AppFrame.isWide(context) ? AppFrame.pageInset : null,
           title: const Text('주고받은 사람'),
           actions: [
             PopupMenuButton<PersonOrder>(
@@ -101,12 +102,25 @@ class _RelationshipListScreenState extends State<RelationshipListScreen> {
                 ),
               ],
             ),
-            IconButton(
-              key: const ValueKey('people-add'),
-              tooltip: '사람 추가',
-              icon: const Icon(Icons.person_add_outlined),
-              onPressed: _addPerson,
-            ),
+            if (AppFrame.isWide(context))
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  end: AppFrame.pageInset,
+                ),
+                child: TextButton.icon(
+                  key: const ValueKey('people-add'),
+                  icon: const Icon(Icons.person_add_outlined),
+                  label: const Text('사람 추가'),
+                  onPressed: _addPerson,
+                ),
+              )
+            else
+              IconButton(
+                key: const ValueKey('people-add'),
+                tooltip: '사람 추가',
+                icon: const Icon(Icons.person_add_outlined),
+                onPressed: _addPerson,
+              ),
           ],
         ),
         bottomNavigationBar: const AppNavigation(index: 2),

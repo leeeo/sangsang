@@ -282,22 +282,17 @@ void main() {
           find.descendant(of: totals, matching: find.text('1건')),
           findsNWidgets(2),
         );
-        expect(find.text('받은 마음이 70,000원 더 많아요.'), findsOneWidget);
+        expect(find.textContaining('받은 마음이 70,000원 더 많아요.'), findsOneWidget);
         expect(find.text('최근 기록 2026.11.30'), findsOneWidget);
         final newest = key('person-history-received');
         final older = key('person-history-sent');
         Finder inside(Finder row, Finder content) =>
             find.descendant(of: row, matching: content);
         await tester.ensureVisible(newest);
-        if (width >= AppFrame.breakpoint) {
-          expect(inside(newest, find.text('받은 축의금')), findsOneWidget);
-          expect(inside(newest, find.text('2026.11.30')), findsOneWidget);
-        } else {
-          expect(
-            inside(newest, find.text('받은 축의금 · 2026.11.30')),
-            findsOneWidget,
-          );
-        }
+        expect(inside(newest, find.text(name)), findsNothing);
+        expect(inside(newest, find.text('받은 축의금')), findsOneWidget);
+        final preview = inside(newest, find.textContaining('2026.11.30 · '));
+        expect(tester.widget<Text>(preview).overflow, TextOverflow.ellipsis);
         expect(tester.widget<RecordTile>(newest).compact, isTrue);
         await tester.tap(newest);
         await tester.pumpAndSettle();

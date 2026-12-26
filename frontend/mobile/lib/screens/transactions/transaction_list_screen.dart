@@ -282,13 +282,28 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
       secondary: month != null,
       child: Scaffold(
         appBar: AppBar(
+          titleSpacing: AppFrame.isWide(context) && month == null
+              ? AppFrame.pageInset
+              : null,
           title: month == null
               ? const Text('주고받은 기록')
               : Text(
                   '${DateFormat('yyyy년 M월').format(month)} ${_selected == 'income' ? '받은' : '보낸'} 마음',
                 ),
           actions: [
-            if (records.items.isNotEmpty)
+            if (AppFrame.isWide(context) && month == null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  end: AppFrame.pageInset,
+                ),
+                child: TextButton.icon(
+                  key: const ValueKey('list-add-record'),
+                  onPressed: _addRecord,
+                  icon: const Icon(Icons.add),
+                  label: const Text('기록 추가'),
+                ),
+              )
+            else if (records.items.isNotEmpty)
               IconButton(
                 key: const ValueKey('list-add-record'),
                 onPressed: _addRecord,

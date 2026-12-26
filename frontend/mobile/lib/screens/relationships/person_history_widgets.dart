@@ -324,20 +324,11 @@ class PersonTotals extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           if (compact)
-            Wrap(
-              spacing: LeeeoSpace.sm,
-              runSpacing: LeeeoSpace.xs,
-              children: [
-                Text(summary, style: theme.textTheme.bodySmall),
-                if (hint != null)
-                  Text(
-                    hint,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-              ],
+            Text(
+              '${person.exchangeHint == PersonExchangeHint.balanced ? hint : summary} '
+              '${person.exchangeHint == PersonExchangeHint.replyReference ? '답례할 때 참고만 하세요. ' : ''}'
+              '금액을 맞출 필요는 없어요.',
+              style: theme.textTheme.bodySmall,
             )
           else
             Text(summary, style: theme.textTheme.bodySmall),
@@ -363,15 +354,17 @@ class PersonTotals extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 8),
-          Text(
-            date == null
-                ? '최근 기록 없음'
-                : '최근 기록 ${DateFormat('yyyy.MM.dd').format(date)}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          if (!compact || date == null) ...[
+            const SizedBox(height: 8),
+            Text(
+              date == null
+                  ? '최근 기록 없음'
+                  : '최근 기록 ${DateFormat('yyyy.MM.dd').format(date)}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
+          ],
           if (person.ambiguous) ...[
             const SizedBox(height: 8),
             const Text('같은 이름으로 저장된 사람이 여러 명이라 기록을 따로 모았어요.'),

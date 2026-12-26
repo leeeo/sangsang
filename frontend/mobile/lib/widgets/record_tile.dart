@@ -18,6 +18,7 @@ class RecordTile extends StatelessWidget {
   final bool firstInGroup;
   final bool lastInGroup;
   final bool showEvent;
+  final bool personTimeline;
   final String? relationshipLabel;
   final VoidCallback? onOpenPerson;
 
@@ -31,6 +32,7 @@ class RecordTile extends StatelessWidget {
     this.onOpenPerson,
   }) : _record = record,
        compact = false,
+       personTimeline = false,
        shortDate = false,
        firstInGroup = true,
        lastInGroup = true;
@@ -41,6 +43,7 @@ class RecordTile extends StatelessWidget {
     this.onDelete,
     this.sameNameNumber,
     this.showEvent = false,
+    this.personTimeline = false,
     this.relationshipLabel,
     this.onOpenPerson,
     this.shortDate = false,
@@ -57,6 +60,7 @@ class RecordTile extends StatelessWidget {
        onDelete = null,
        sameNameNumber = null,
        showEvent = false,
+       personTimeline = false,
        relationshipLabel = null,
        onOpenPerson = null,
        compact = true,
@@ -116,10 +120,15 @@ class RecordTile extends StatelessWidget {
         shortDate ? 'MM.dd' : 'yyyy.MM.dd',
       ).format(record.transactionDate);
       final metaStyle = _meta.copyWith(color: colors.onSurfaceVariant);
+      final memo = record.memo?.trim().replaceAll(RegExp(r'\s+'), ' ');
       return _compactFrame(
         context,
         title: Text(
-          name,
+          personTimeline
+              ? (category == '분류 미지정' && event != null
+                    ? transactionEvents[event] ?? category
+                    : category)
+              : name,
           style: _title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -130,12 +139,18 @@ class RecordTile extends StatelessWidget {
           fontSize: LeeeoType.body,
         ),
         meta: Text(
-          [
-            if (relationship != null && relationship.isNotEmpty) relationship,
-            eventLabel,
-            date,
-          ].join(' · '),
+          (personTimeline
+                  ? [date, if (memo != null && memo.isNotEmpty) memo]
+                  : [
+                      if (relationship != null && relationship.isNotEmpty)
+                        relationship,
+                      eventLabel,
+                      date,
+                    ])
+              .join(' · '),
           style: metaStyle,
+          maxLines: personTimeline ? 1 : null,
+          overflow: personTimeline ? TextOverflow.ellipsis : null,
         ),
         tableCategory: Text(
           [
@@ -316,6 +331,34 @@ class RecordTile extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (context, bounds) {
+          if (personTimeline) {
+            final identity = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [title, meta],
+            );
+            final value = Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [amount, direction],
+            );
+            final limit = bounds.maxWidth - LeeeoSpace.touch - LeeeoSpace.sm;
+            if (amount is AmountText && !amount.fitsWidth(context, limit)) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [identity, value],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: identity),
+                const SizedBox(width: LeeeoSpace.sm),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: limit),
+                  child: value,
+                ),
+              ],
+            );
+          }
           const table = LedgerColumns.records;
           final widths = table.widths(context, bounds.maxWidth);
           if (widths != null) {

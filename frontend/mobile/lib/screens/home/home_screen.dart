@@ -116,20 +116,22 @@ class _HomeScreenState extends State<HomeScreen> {
       index: 0,
       child: Scaffold(
         appBar: AppBar(
-          title: Row(
-            children: [
-              Image.asset(
-                'assets/brand/home-mark.png',
-                width: _markSize,
-                height: _markSize,
-                excludeFromSemantics: true,
-              ),
-              const SizedBox(width: _markGap),
-              const Flexible(
-                child: Text('상부상조', overflow: TextOverflow.ellipsis),
-              ),
-            ],
-          ),
+          title: AppFrame.isWide(context)
+              ? null
+              : Row(
+                  children: [
+                    Image.asset(
+                      'assets/brand/home-mark.png',
+                      width: _markSize,
+                      height: _markSize,
+                      excludeFromSemantics: true,
+                    ),
+                    const SizedBox(width: _markGap),
+                    const Flexible(
+                      child: Text('상부상조', overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
           actions: [
             if (AppConfig.isLocal)
               IconButton(
@@ -140,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   MaterialPageRoute(builder: (_) => const ReminderScreen()),
                 ),
               ),
-            if (AppConfig.isLocal)
+            if (AppConfig.isLocal && !AppFrame.isWide(context))
               IconButton(
                 tooltip: '기록 백업',
                 icon: const Icon(Icons.backup_outlined),
@@ -161,14 +163,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   }
                 },
               ),
-            if (kIsWeb)
+            if (!AppFrame.isWide(context) && kIsWeb)
               TextButton.icon(
                 key: const ValueKey('home-settings'),
                 icon: const Icon(Icons.settings_outlined),
                 label: const Text('설정'),
                 onPressed: () => Navigator.pushNamed(context, '/settings'),
               )
-            else
+            else if (!AppFrame.isWide(context))
               IconButton(
                 key: const ValueKey('home-settings'),
                 tooltip: '설정',

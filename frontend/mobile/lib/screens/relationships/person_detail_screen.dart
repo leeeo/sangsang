@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:provider/provider.dart';
 import '../../models/person_history.dart';
@@ -6,7 +7,6 @@ import '../../providers/category_provider.dart';
 import '../../providers/relationship_provider.dart';
 import '../../providers/transaction_provider.dart';
 import '../../widgets/app_shell.dart';
-import '../../widgets/ledger_columns.dart';
 import '../../widgets/record_tile.dart';
 import '../transactions/transaction_form_screen.dart';
 import 'person_history_widgets.dart';
@@ -122,11 +122,6 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                               PersonIdentity(_person),
                               const SizedBox(height: LeeeoSpace.sm),
                               PersonTotals(_person, compact: true),
-                              const SizedBox(height: LeeeoSpace.xs),
-                              Text(
-                                '금액을 맞출 필요는 없어요.',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
                               if (_person.sameNameNumber != null) ...[
                                 const SizedBox(height: LeeeoSpace.xs),
                                 const Text('이 이름으로 새로 남긴 기록은 별도로 모여요.'),
@@ -225,23 +220,26 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                         LeeeoSpace.sm,
                       ),
                       sliver: SliverToBoxAdapter(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            '기록 ${_person.records.length}건',
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
+                        child: Wrap(
+                          spacing: LeeeoSpace.sm,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: Text(
+                                '기록 ${_person.records.length}건',
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            Text(
+                              '최근 기록 ${DateFormat('yyyy.MM.dd').format(_person.lastExchange!)}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    if (AppFrame.isWide(context))
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        sliver: SliverToBoxAdapter(
-                          child: LedgerColumns.records.heading(),
-                        ),
-                      ),
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                       sliver: SliverList.builder(
@@ -251,6 +249,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                           return RecordTile.compact(
                             key: ValueKey('person-history-${record.id}'),
                             record: record,
+                            personTimeline: true,
                             firstInGroup: index == 0,
                             lastInGroup: index == _person.records.length - 1,
                           );

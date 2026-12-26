@@ -27,6 +27,7 @@ class _ScreenProvider extends AnalyticsProvider {
   String? categoryFailure;
   String? trendFailure;
   bool empty = false;
+  List<CategoryStat>? categoryFixture;
   double balance = -100000;
 
   @override
@@ -53,15 +54,18 @@ class _ScreenProvider extends AnalyticsProvider {
   );
 
   @override
-  List<CategoryStat> get categoryStats => empty ? [] : [
-    CategoryStat(
-      id: 'wedding',
-      name: '함께 축하한 결혼과 오래 기억할 마음',
-      total: 300000,
-      count: 2,
-      ratio: .75,
-    ),
-  ];
+  List<CategoryStat> get categoryStats => empty
+      ? []
+      : categoryFixture ??
+            [
+              CategoryStat(
+                id: 'wedding',
+                name: '함께 축하한 결혼과 오래 기억할 마음',
+                total: 300000,
+                count: 2,
+                ratio: .75,
+              ),
+            ];
 
   @override
   List<TrendPoint> get trends => [
@@ -75,8 +79,9 @@ class _ScreenProvider extends AnalyticsProvider {
 
   @override
   Future<void> fetchSummary({int? year, int? month}) async {
-    summaryCalls.add(DateTime(year ?? DateTime.now().year,
-        month ?? DateTime.now().month));
+    summaryCalls.add(
+      DateTime(year ?? DateTime.now().year, month ?? DateTime.now().month),
+    );
   }
 
   @override
@@ -116,8 +121,11 @@ class _ControlledDatabase {
         return null;
       case 'query':
         final arguments = call.arguments as Map;
-        if ((arguments['sql'] as String).toLowerCase() == 'pragma user_version') {
-          return [{'user_version': 1}];
+        if ((arguments['sql'] as String).toLowerCase() ==
+            'pragma user_version') {
+          return [
+            {'user_version': 1},
+          ];
         }
         final query = _PendingQuery();
         requested!.complete(query);
@@ -137,12 +145,12 @@ void main() {
   setUpAll(() async {
     if (fontPath != null) {
       final bytes = await File(fontPath).readAsBytes();
-      await (FontLoader('CaptureKorean')
-            ..addFont(Future.value(ByteData.sublistView(bytes))))
-          .load();
-      await (FontLoader('MaterialIcons')
-            ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
-          .load();
+      await (FontLoader(
+        'CaptureKorean',
+      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      await (FontLoader(
+        'MaterialIcons',
+      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     }
   });
 
@@ -161,7 +169,9 @@ void main() {
     if (fontPath != null) {
       theme = theme.copyWith(
         textTheme: theme.textTheme.apply(fontFamily: 'CaptureKorean'),
-        primaryTextTheme: theme.primaryTextTheme.apply(fontFamily: 'CaptureKorean'),
+        primaryTextTheme: theme.primaryTextTheme.apply(
+          fontFamily: 'CaptureKorean',
+        ),
       );
     }
     await tester.pumpWidget(
@@ -173,9 +183,9 @@ void main() {
             debugShowCheckedModeBanner: false,
             theme: theme,
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: const TextScaler.linear(1.5),
-              ),
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(1.5)),
               child: child!,
             ),
             home: const AnalyticsScreen(),
@@ -189,7 +199,8 @@ void main() {
   Future<void> capture(WidgetTester tester, GlobalKey key, String name) async {
     if (captureDirectory == null) return;
     await tester.runAsync(() async {
-      final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 1);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       final file = File('$captureDirectory/analytics-$name.png');
@@ -199,13 +210,20 @@ void main() {
     });
   }
 
-  Future<void> reveal(WidgetTester tester, Finder target, {bool upward = false}) async {
+  Future<void> reveal(
+    WidgetTester tester,
+    Finder target, {
+    bool upward = false,
+  }) async {
     await tester.scrollUntilVisible(
-      target, upward ? -300 : 300,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('analytics-scroll')),
-        matching: find.byType(Scrollable),
-      ).first,
+      target,
+      upward ? -300 : 300,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const ValueKey('analytics-scroll')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
       maxScrolls: 30,
     );
     await tester.pumpAndSettle();
@@ -213,14 +231,24 @@ void main() {
 
   for (final width in [320.0, 390.0, 1440.0]) {
     for (final dark in [false, true]) {
-      testWidgets('analytics renders $width dark=$dark at text scale 1.5',
-          (tester) async {
+      testWidgets('analytics renders $width dark=$dark at text scale 1.5', (
+        tester,
+      ) async {
         final provider = _ScreenProvider();
         final key = GlobalKey();
-        await mount(tester, provider, width: width, dark: dark, captureKey: key);
+        await mount(
+          tester,
+          provider,
+          width: width,
+          dark: dark,
+          captureKey: key,
+        );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(tester.widget<AppNavigation>(find.byType(AppNavigation)).index, 3);
+        expect(
+          tester.widget<AppNavigation>(find.byType(AppNavigation)).index,
+          3,
+        );
         await capture(tester, key, '${width.toInt()}-$dark-month');
 
         final bar = find.byKey(
@@ -229,10 +257,17 @@ void main() {
         await reveal(tester, bar);
         await tester.pumpAndSettle();
         expect(tester.widget<LinearProgressIndicator>(bar).value, .75);
-        expect(double.parse(tester.widget<LinearProgressIndicator>(bar).semanticsValue!), 75);
-        final percentage = tester.widget<Text>(find.byKey(
-          const ValueKey('analytics-category-percent-wedding'),
-        )).data!;
+        expect(
+          double.parse(
+            tester.widget<LinearProgressIndicator>(bar).semanticsValue!,
+          ),
+          75,
+        );
+        final percentage = tester
+            .widget<Text>(
+              find.byKey(const ValueKey('analytics-category-percent-wedding')),
+            )
+            .data!;
         expect(double.parse(percentage.replaceAll('%', '')), 75);
         expect(tester.takeException(), isNull);
         await capture(tester, key, '${width.toInt()}-$dark-category');
@@ -242,14 +277,18 @@ void main() {
         await tester.tap(trends);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(find.byKey(const ValueKey('analytics-trend-period')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('analytics-trend-period')),
+          findsOneWidget,
+        );
         await capture(tester, key, '${width.toInt()}-$dark-trends');
       });
     }
   }
 
-  testWidgets('period and direction controls preserve API enum and filters',
-      (tester) async {
+  testWidgets('period and direction controls preserve API enum and filters', (
+    tester,
+  ) async {
     final provider = _ScreenProvider();
     await mount(tester, provider);
     final now = DateTime.now();
@@ -275,77 +314,151 @@ void main() {
     await tester.pumpAndSettle();
     expect(provider.summaryCalls.last, current);
     expect(provider.categoryCalls.last.type, 'income');
-    await reveal(tester, find.byKey(const ValueKey('analytics-trends-tab')), upward: true);
+    await reveal(
+      tester,
+      find.byKey(const ValueKey('analytics-trends-tab')),
+      upward: true,
+    );
     await tester.tap(find.byKey(const ValueKey('analytics-trends-tab')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('analytics-trend-12')));
     await tester.pumpAndSettle();
     expect(provider.trendCalls.last, 12);
-    expect(tester.widget<ChoiceChip>(find.byKey(
-      const ValueKey('analytics-trend-12'),
-    )).selected, isTrue);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.byKey(const ValueKey('analytics-trend-12')))
+          .selected,
+      isTrue,
+    );
   });
 
-  testWidgets('sections expose independent loading failure retry and empty states',
-      (tester) async {
-    final provider = _ScreenProvider()
-      ..summaryFailure = 'summary unavailable'
-      ..categoryLoading = true;
-    await mount(tester, provider, width: 1440);
-    expect(find.byKey(const ValueKey('analytics-summary-error')), findsOneWidget);
-    expect(find.byKey(const ValueKey('analytics-category-loading')), findsOneWidget);
-    expect(find.byKey(const ValueKey('analytics-summary-empty')), findsNothing);
-    final retry = find.descendant(
-      of: find.byKey(const ValueKey('analytics-summary-error')),
-      matching: find.byType(FilledButton),
-    );
-    await tester.tap(retry);
-    expect(provider.summaryCalls.length, 2);
-    provider
-      ..summaryFailure = null
-      ..summaryLoading = true
-      ..categoryLoading = false
-      ..categoryFailure = 'category unavailable'
-      ..update();
-    await tester.pump();
-    expect(find.byKey(const ValueKey('analytics-summary-loading')), findsOneWidget);
-    expect(find.byKey(const ValueKey('analytics-category-error')), findsOneWidget);
-    provider
-      ..summaryLoading = false
-      ..categoryFailure = null
-      ..empty = true
-      ..update();
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('analytics-summary-empty')), findsOneWidget);
-    expect(find.byKey(const ValueKey('analytics-category-empty')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('analytics-trends-tab')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('analytics-trend-empty')), findsOneWidget);
-    provider
-      ..trendLoading = true
-      ..update();
-    await tester.pump();
-    expect(find.byKey(const ValueKey('analytics-trend-loading')), findsOneWidget);
-    provider
-      ..trendLoading = false
-      ..trendFailure = 'trend unavailable'
-      ..update();
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('analytics-trend-error')), findsOneWidget);
-    expect(find.byKey(const ValueKey('analytics-trend-empty')), findsNothing);
-  });
+  testWidgets(
+    'sections expose independent loading failure retry and empty states',
+    (tester) async {
+      final provider = _ScreenProvider()
+        ..summaryFailure = 'summary unavailable'
+        ..categoryLoading = true;
+      await mount(tester, provider, width: 1440);
+      expect(
+        find.byKey(const ValueKey('analytics-summary-error')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('analytics-category-loading')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('analytics-summary-empty')),
+        findsNothing,
+      );
+      final retry = find.descendant(
+        of: find.byKey(const ValueKey('analytics-summary-error')),
+        matching: find.byType(FilledButton),
+      );
+      await tester.tap(retry);
+      expect(provider.summaryCalls.length, 2);
+      provider
+        ..summaryFailure = null
+        ..summaryLoading = true
+        ..categoryLoading = false
+        ..categoryFailure = 'category unavailable'
+        ..update();
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('analytics-summary-loading')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('analytics-category-error')),
+        findsOneWidget,
+      );
+      provider
+        ..summaryLoading = false
+        ..categoryFailure = null
+        ..empty = true
+        ..update();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('analytics-summary-empty')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('analytics-category-empty')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('analytics-trends-tab')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('analytics-trend-empty')),
+        findsOneWidget,
+      );
+      provider
+        ..trendLoading = true
+        ..update();
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('analytics-trend-loading')),
+        findsOneWidget,
+      );
+      provider
+        ..trendLoading = false
+        ..trendFailure = 'trend unavailable'
+        ..update();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('analytics-trend-error')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('analytics-trend-empty')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'categories rank by descending amount and keep equal input order',
+    (tester) async {
+      final categories = [
+        for (final (id, amount) in [
+          ('z', 150000.0),
+          ('a', 150000.0),
+          ('m', 200000.0),
+        ])
+          CategoryStat(
+            id: id,
+            name: id,
+            total: amount,
+            count: 1,
+            ratio: amount / 500000,
+          ),
+      ];
+      await mount(
+        tester,
+        _ScreenProvider()..categoryFixture = categories,
+        width: 1440,
+      );
+      double position(String id) => tester
+          .getTopLeft(find.byKey(ValueKey('analytics-category-progress-$id')))
+          .dy;
+      expect(position('m'), lessThan(position('z')));
+      expect(position('z'), lessThan(position('a')));
+      expect(categories.map((row) => row.id), ['z', 'a', 'm']);
+    },
+  );
 
   for (final difference in [-100000.0, 0.0, 100000.0]) {
-    testWidgets('difference direction $difference is separate from amount semantics',
-        (tester) async {
-      await mount(tester, _ScreenProvider()..balance = difference);
-      final explanation = find.byKey(
-        ValueKey('analytics-difference-${difference.sign.toInt()}'),
-      );
-      expect(explanation, findsOneWidget);
-      expect(find.descendant(of: explanation, matching: find.byType(AmountText)),
-          findsNothing);
-    });
+    testWidgets(
+      'difference direction $difference is separate from amount semantics',
+      (tester) async {
+        await mount(tester, _ScreenProvider()..balance = difference);
+        final explanation = find.byKey(
+          ValueKey('analytics-difference-${difference.sign.toInt()}'),
+        );
+        expect(explanation, findsOneWidget);
+        expect(
+          find.descendant(of: explanation, matching: find.byType(AmountText)),
+          findsNothing,
+        );
+      },
+    );
   }
 
   group('provider read lifecycle through LocalStore', () {
@@ -367,7 +480,10 @@ void main() {
       await LocalStore.instance.resetForTest();
       database = _ControlledDatabase();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(const MethodChannel('com.tekartik.sqflite'), database.handle);
+          .setMockMethodCallHandler(
+            const MethodChannel('com.tekartik.sqflite'),
+            database.handle,
+          );
       LocalStore.overridePathForTest = inMemoryDatabasePath;
       provider = AnalyticsProvider();
     });
@@ -376,7 +492,10 @@ void main() {
       provider.dispose();
       await LocalStore.instance.resetForTest();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(const MethodChannel('com.tekartik.sqflite'), null);
+          .setMockMethodCallHandler(
+            const MethodChannel('com.tekartik.sqflite'),
+            null,
+          );
     });
 
     final summaryRows = <Map<String, Object?>>[
@@ -441,26 +560,29 @@ void main() {
       expect(provider.summaryError, isNull);
     });
 
-    test('trend period is not overwritten and failures finish loading', () async {
-      final firstStarted = database.nextQuery;
-      final first = provider.fetchTrends(months: 3);
-      final firstQuery = await firstStarted;
-      final secondStarted = database.nextQuery;
-      final second = provider.fetchTrends(months: 12);
-      firstQuery.result.complete([]);
-      await first;
-      expect(provider.isTrendLoading, isTrue);
-      final secondQuery = await secondStarted;
-      secondQuery.result.complete([]);
-      await second;
-      expect(provider.trends.length, 12);
-      final failureStarted = database.nextQuery;
-      final failure = provider.fetchTrends(months: 6);
-      expect(provider.trends, isEmpty);
-      (await failureStarted).result.completeError(StateError('read failed'));
-      await failure;
-      expect(provider.trendError, isNotNull);
-      expect(provider.isTrendLoading, isFalse);
-    });
+    test(
+      'trend period is not overwritten and failures finish loading',
+      () async {
+        final firstStarted = database.nextQuery;
+        final first = provider.fetchTrends(months: 3);
+        final firstQuery = await firstStarted;
+        final secondStarted = database.nextQuery;
+        final second = provider.fetchTrends(months: 12);
+        firstQuery.result.complete([]);
+        await first;
+        expect(provider.isTrendLoading, isTrue);
+        final secondQuery = await secondStarted;
+        secondQuery.result.complete([]);
+        await second;
+        expect(provider.trends.length, 12);
+        final failureStarted = database.nextQuery;
+        final failure = provider.fetchTrends(months: 6);
+        expect(provider.trends, isEmpty);
+        (await failureStarted).result.completeError(StateError('read failed'));
+        await failure;
+        expect(provider.trendError, isNotNull);
+        expect(provider.isTrendLoading, isFalse);
+      },
+    );
   });
 }

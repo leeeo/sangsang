@@ -80,7 +80,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     return AppFrame(
       index: 3,
       child: Scaffold(
-        appBar: AppBar(title: const Text('마음 돌아보기')),
+        appBar: AppBar(
+          titleSpacing: AppFrame.isWide(context) ? AppFrame.pageInset : null,
+          title: const Text('마음 돌아보기'),
+        ),
         body: SafeArea(
           child: PageBody(
             child: RefreshIndicator(
@@ -128,6 +131,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final now = DateTime.now();
     final isCurrent = _month.year == now.year && _month.month == now.month;
     final summary = provider.summary;
+    final rankedCategories = provider.categoryStats.indexed.toList()
+      ..sort((a, b) {
+        final byAmount = b.$2.total.compareTo(a.$2.total);
+        return byAmount != 0 ? byAmount : a.$1.compareTo(b.$1);
+      });
     return [
       Row(
         children: [
@@ -222,13 +230,13 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           message: provider.categoryError!,
           onRetry: _loadCategories,
         )
-      else if (provider.categoryStats.isEmpty)
+      else if (rankedCategories.isEmpty)
         _empty('선택한 방향의 기록이 이 달에는 없어요.', section: 'category')
       else
-        for (final (index, stat) in provider.categoryStats.indexed)
+        for (final (index, (_, stat)) in rankedCategories.indexed)
           LedgerGroupRow(
             first: index == 0,
-            last: index == provider.categoryStats.length - 1,
+            last: index == rankedCategories.length - 1,
             child: _CategoryRow(stat: stat, isExpense: _catType == 'expense'),
           ),
     ];
