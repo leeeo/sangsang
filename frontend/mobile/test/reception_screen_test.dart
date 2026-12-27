@@ -6,10 +6,74 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sangbu_sangjo/screens/backup/backup_qr_screen.dart';
 import 'package:sangbu_sangjo/data/reception_store.dart';
+import 'package:sangbu_sangjo/data/local_store.dart';
 import 'package:sangbu_sangjo/screens/reception/reception_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  testWidgets('desk confirmation discloses preservation of existing ledger rows', (tester) async {
+    sqfliteFfiInit();
+    final factory = databaseFactoryOrNull;
+    final oldPath = LocalStore.overridePathForTest;
+    databaseFactory = databaseFactoryFfiNoIsolate;
+    LocalStore.overridePathForTest = inMemoryDatabasePath;
+    final store = LocalStore.instance;
+    addTearDown(() async {
+      await store.resetForTest();
+      LocalStore.overridePathForTest = oldPath;
+      databaseFactoryOrNull = factory;
+    });
+    final desk = (await tester.runAsync(() async {
+      final session = await ReceptionSession.create(
+        side: '신랑 측', couple: '가상 예식', ticketsReceived: 10, pin: '482916',
+      );
+      session.addEntry(name: '가상 하객', adults: 1);
+      session.settle(session.entries.single, 10000, true);
+      final backup = session.toBackup();
+      await store.importBackup(backup);
+      await store.updateTransaction(
+        (backup['transactions'] as List).single['id'] as String,
+        categoryId: 'sys-10', amount: 20000, type: 'income',
+        transactionDate: backup['transactions'][0]['transaction_date'] as String,
+      );
+      return session;
+    }))!;
+    SharedPreferences.setMockInitialValues({
+      ReceptionStore.key: jsonEncode(desk.toJson()),
+    });
+    await tester.pumpWidget(MaterialApp(home: ReceptionScreen(store: store)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PIN으로 축의대 열기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '482916');
+    await tester.runAsync(() async {
+      await tester.tap(find.text('확인'));
+      await desk.verifyPin('482916');
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('마무리'));
+    await tester.pumpAndSettle();
+    final add = find.text('이 기기의 정상 장부에 넣기');
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    if (find.byType(TextField).evaluate().isNotEmpty) {
+      await tester.enterText(find.byType(TextField), '482916');
+      await tester.runAsync(() async {
+        await tester.tap(find.text('확인'));
+        await desk.verifyPin('482916');
+      });
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('받은 마음으로 옮기기'), findsOneWidget);
+    expect(find.textContaining('기존 기록 1건은 그대로 둬요'), findsOneWidget);
+    await tester.tap(find.text('이 기기 장부에 반영'));
+    await tester.pumpAndSettle();
+    final rows = (await tester.runAsync(store.listTransactions))!['items'] as List;
+    expect(rows.single['amount'], 20000);
+  });
+
   testWidgets('QR white background stays inside the code in dark mode', (
     tester,
   ) async {

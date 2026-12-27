@@ -1,3 +1,5 @@
+import '../data/ledger_date.dart';
+
 class Relationship {
   final String id;
   final String userId;
@@ -36,7 +38,7 @@ class Relationship {
         totalReceived: (json['total_received'] as num).toDouble(),
         balance: (json['balance'] as num).toDouble(),
         lastTransactionDate: json['last_transaction_date'] != null
-            ? DateTime.tryParse(json['last_transaction_date'])
+             ? DateTime.tryParse(ledgerDateText(json['last_transaction_date'] as String))
             : null,
         createdAt: DateTime.parse(json['created_at']),
       );

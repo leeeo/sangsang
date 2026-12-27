@@ -415,14 +415,15 @@ void main() {
     });
     tearDown(() => LocalStore.instance.resetForTest());
 
-    Future<List<ImportRow>> rowsFor(LocalStore store, String csv) async {
+    Future<LedgerConfirmation> rowsFor(LocalStore store, String csv) async {
       final table = LedgerImport.readTable(bytes(csv), 'csv');
-      return LedgerImport.parseTable(
+      final snapshot = await store.ledgerSnapshot();
+      return snapshot.confirm(LedgerImport.parseTable(
         table,
         LedgerImport.guessMapping(table.headers),
         [],
-        await store.existingLedgerKeys(),
-      );
+        snapshot.keys,
+      ), {});
     }
 
     test('가져온 뒤 직접 고친 관계는 되돌려도 남고 고치지 않은 사람만 지운다', () async {
@@ -500,13 +501,14 @@ void main() {
         ),
         'csv',
       );
+      final snapshot = await store.ledgerSnapshot();
       final rows = LedgerImport.parseTable(
         table,
         LedgerImport.guessMapping(table.headers),
         [],
-        await store.existingLedgerKeys(),
+        snapshot.keys,
       );
-      final result = await store.importLedger(rows);
+      final result = await store.importLedger(snapshot.confirm(rows, {}));
       expect(result.added, 2);
       Future<Map<String, String?>> types() async => {
         for (final r in await store.listRelationships())
@@ -523,7 +525,7 @@ void main() {
         '날짜,이름,금액,방향,메모\n'
         '2026-11-28,"=HYPERLINK(""http://x.invalid"",""a"")",1000,받음,@cmd\n',
       );
-      await store.importLedger(rows);
+      await store.importLedger((await store.ledgerSnapshot()).confirm(rows, {}));
       final csv = await store.exportTransactionsCsv();
       expect(csv, contains('\'=HYPERLINK'));
       expect(csv, contains("'@cmd"));

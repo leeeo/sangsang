@@ -41,17 +41,18 @@ Future<bool> _hasUndoTable(DatabaseExecutor db) async => (await db.rawQuery(
 )).isNotEmpty;
 
 Future<bool> ledgerImportUndoAvailable(Database db) async =>
-    await _hasUndoTable(db) &&
-    (await db.query(_table, columns: ['id'], limit: 1)).isNotEmpty;
+    await readLedgerImportUndo(db) != null;
+
+Future<Map<String, Object?>?> readLedgerImportUndo(DatabaseExecutor db) async {
+  if (!await _hasUndoTable(db)) return null;
+  final entries = await db.query(
+    _table, columns: ['transaction_ids', 'relationship_ids'], limit: 1,
+  );
+  return entries.singleOrNull;
+}
 
 Future<int> consumeLedgerImportUndo(Transaction txn) async {
-  if (!await _hasUndoTable(txn)) return 0;
-  final entries = await txn.query(
-    _table,
-    columns: ['transaction_ids', 'relationship_ids'],
-    limit: 1,
-  );
-  final entry = entries.singleOrNull;
+  final entry = await readLedgerImportUndo(txn);
   if (entry == null) return 0;
   final transactionIds = List<String>.from(
     jsonDecode(entry['transaction_ids'] as String) as List,

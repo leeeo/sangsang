@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:path/path.dart' as p;
-import 'package:flutter/foundation.dart' show mapEquals, setEquals;
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/analytics.dart';
 import '../models/transaction.dart' as model;
 import 'backup_format.dart';
 import 'ledger_import.dart';
+import 'ledger_date.dart';
 import 'ledger_import_undo.dart';
 import 'visible_text.dart';
 import 'web_db_factory.dart';
@@ -20,6 +21,53 @@ class RecordEditConflict implements Exception {
 
 class BackupRestoreConflict implements Exception {
   const BackupRestoreConflict();
+}
+
+class LedgerPreviewConflict implements Exception {
+  const LedgerPreviewConflict();
+}
+
+class LedgerSnapshot {
+  const LedgerSnapshot._(this._rows);
+
+  final Map<LedgerMatch, Map<String, Map<String, Object?>>> _rows;
+
+  Set<LedgerKey> get keys => {
+    for (final matches in _rows.values)
+      for (final row in matches.values) ledgerKeyFromRow(row),
+  };
+
+  LedgerConfirmation confirm(
+    List<ImportRow> rows,
+    Set<int> approvedSimilar,
+  ) => LedgerConfirmation._(
+    List.unmodifiable(approvedLedgerRows(rows, approvedSimilar)),
+    {
+      for (final row in rows)
+        if (row.key case final key?)
+          ledgerMatch(key): _rows[ledgerMatch(key)] ?? const {},
+    },
+    rows.where((row) => row.duplicate).length,
+    rows.where((row) => row.error != null).length,
+  );
+}
+
+class LedgerConfirmation {
+  const LedgerConfirmation._(this._approved, this._expected, this._skipped, this._invalid);
+
+  final List<ImportRow> _approved;
+  final Map<LedgerMatch, Map<String, Map<String, Object?>>> _expected;
+  final int _skipped;
+  final int _invalid;
+
+  int get count => _approved.length;
+}
+
+class LedgerUndoPreview {
+  const LedgerUndoPreview._(this.count, this._entry, this._ledger);
+  final int count;
+  final Map<String, Object?> _entry;
+  final String _ledger;
 }
 
 class BackupPreview {
@@ -303,10 +351,12 @@ class LocalStore {
         if ((
           current.id, current.categoryId, current.amount, current.type,
           current.transactionDate, current.counterpartyName, current.memo,
+          current.storedTransactionDate,
           current.eventType, current.createdAt,
         ) != (
           expected.id, expected.categoryId, expected.amount, expected.type,
           expected.transactionDate, expected.counterpartyName, expected.memo,
+          expected.storedTransactionDate ?? current.storedTransactionDate,
           expected.eventType, expected.createdAt,
         )) {
           throw const RecordEditConflict(deleted: false);
@@ -353,47 +403,44 @@ class LocalStore {
   }
 
   Future<Set<LedgerKey>> existingLedgerKeys() async =>
-      _ledgerKeys(await _database);
+      (await ledgerSnapshot()).keys;
 
-  Future<Set<LedgerKey>> _ledgerKeys(DatabaseExecutor db) async => {
-    for (final row in await db.query('transactions', columns: [
-      'transaction_date', 'counterparty_name', 'amount', 'type',
-    ])) ledgerKeyFromRow(row),
-  };
+  Future<LedgerSnapshot> ledgerSnapshot() async =>
+      LedgerSnapshot._(await _ledgerComparison(await _database));
+
+  Future<Map<LedgerMatch, Map<String, Map<String, Object?>>>> _ledgerComparison(
+    DatabaseExecutor db, {Set<LedgerMatch>? scope}
+  ) async {
+    final result = <LedgerMatch, Map<String, Map<String, Object?>>>{};
+    for (final row in await db.query('transactions')) {
+      final match = ledgerMatch(ledgerKeyFromRow(row));
+      if (scope == null || scope.contains(match)) {
+        (result[match] ??= {})[row['id'] as String] = row;
+      }
+    }
+    return result;
+  }
 
   Future<({int added, int skipped, int invalid})> importLedger(
-    List<ImportRow> rows, {
-    Set<int> approvedSimilar = const {},
-  }) async {
+    LedgerConfirmation confirmation,
+  ) async {
     final db = await _database;
     return db.transaction((txn) async {
-      final seen = await _ledgerKeys(txn);
-      final amounts = ledgerAmounts(seen);
-      var added = 0, skipped = 0, invalid = 0;
+      final current = await _ledgerComparison(txn,
+        scope: confirmation._expected.keys.toSet());
+      for (final MapEntry(key: match, value: expected)
+          in confirmation._expected.entries) {
+        final actual = current[match] ?? const {};
+        if (actual.length != expected.length ||
+            expected.entries.any((e) => !mapEquals(e.value, actual[e.key]))) {
+          throw const LedgerPreviewConflict();
+        }
+      }
       final batch = txn.batch();
       final transactionIds = <String>[];
       final relationships = <({String id, String? type})>[];
-      for (final row in rows) {
-        final key = row.key;
-        if (key == null) {
-          invalid++;
-          continue;
-        }
-        if (seen.contains(key)) {
-          skipped++;
-          continue;
-        }
-        final similar = amounts[ledgerMatch(key)];
-        if (similar != null &&
-            (!approvedSimilar.contains(row.number) ||
-                !setEquals(similar, row.similarAmounts))) {
-          if (row.similarAmounts.isNotEmpty &&
-              !approvedSimilar.contains(row.number)) {
-            continue;
-          }
-          throw const FormatException('장부에 비슷한 기록이 생겼거나 바뀌었어요. 파일을 다시 선택해 확인해 주세요.');
-        }
-        seen.add(key);
+      for (final row in confirmation._approved) {
+        final key = row.key!;
         final now = _nowIso();
         final id = _newId();
         transactionIds.add(id);
@@ -414,7 +461,6 @@ class LocalStore {
             'relationship_type': _emptyToNull(row.relation), 'created_at': now,
           }, conflictAlgorithm: ConflictAlgorithm.ignore);
         }
-        added++;
       }
       if (transactionIds.isNotEmpty) {
         await createLedgerImportUndo(txn);
@@ -425,16 +471,43 @@ class LocalStore {
         ));
       }
       await batch.commit(noResult: true);
-      return (added: added, skipped: skipped, invalid: invalid);
+      return (
+        added: confirmation.count,
+        skipped: confirmation._skipped,
+        invalid: confirmation._invalid,
+      );
     });
   }
 
   Future<bool> hasLedgerImportUndo() async =>
       ledgerImportUndoAvailable(await _database);
 
-  Future<int> undoLedgerImport() async {
+  Future<LedgerUndoPreview?> previewLedgerUndo() async {
     final db = await _database;
-    return db.transaction(consumeLedgerImportUndo);
+    return db.transaction((txn) async {
+      final entry = await readLedgerImportUndo(txn);
+      if (entry == null) return null;
+      final ids = (jsonDecode(entry['transaction_ids']! as String) as List).toSet();
+      final ledger = await _exportBackup(txn)..remove('exported_at');
+      final count = (ledger['transactions'] as List)
+          .where((row) => ids.contains(row['id'])).length;
+      return LedgerUndoPreview._(count, entry, jsonEncode(ledger));
+    });
+  }
+
+  Future<int> undoLedgerImport({LedgerUndoPreview? expected}) async {
+    final db = await _database;
+    return db.transaction((txn) async {
+      if (expected != null) {
+        final entry = await readLedgerImportUndo(txn);
+        final ledger = await _exportBackup(txn)..remove('exported_at');
+        if (!mapEquals(entry, expected._entry) ||
+            jsonEncode(ledger) != expected._ledger) {
+          throw const LedgerPreviewConflict();
+        }
+      }
+      return consumeLedgerImportUndo(txn);
+    });
   }
 
   Map<String, dynamic> _transactionJson(Map<String, Object?> r) => {
@@ -722,7 +795,14 @@ class LocalStore {
   /// 멱등: 재설치 후 빈 DB 복원 + 기존 DB 병합 모두 안전.
   ///   - profile/transactions: id 기준 replace (재-import 시 중복 없음)
   ///   - categories/relationships: 충돌 시 ignore (기존 항목 유지)
-  Future<int> importBackup(Map<String, dynamic> data, {BackupPreview? expected}) async {
+  Future<int> importBackup(
+    Map<String, dynamic> data, {
+    BackupPreview? expected,
+    bool preserveExistingTransactions = false,
+  }) async {
+    if (preserveExistingTransactions && expected == null) {
+      throw ArgumentError('Preserving existing transactions requires a preview.');
+    }
     BackupFormat.validate(data);
     final db = await _database;
     var restored = 0;
@@ -748,6 +828,10 @@ class LocalStore {
             conflictAlgorithm: ConflictAlgorithm.ignore);
       }
       for (final t in (data['transactions'] as List? ?? const [])) {
+        if (preserveExistingTransactions &&
+            expected!._state.containsKey('transactions:${t['id']}')) {
+          continue;
+        }
         await txn.insert('transactions', Map<String, Object?>.from(t as Map),
             conflictAlgorithm: ConflictAlgorithm.replace);
         restored++;
@@ -770,7 +854,7 @@ class LocalStore {
       ..writeln('날짜,마음의방향,금액,함께한사람,분류,경조사,메모');
     for (final r in rows) {
       buf.writeln([
-        r['transaction_date'],
+        ledgerDateText(r['transaction_date'] as String),
         r['type'] == 'income' ? '받은 마음' : '보낸 마음',
         r['amount'],
         r['counterparty_name'],

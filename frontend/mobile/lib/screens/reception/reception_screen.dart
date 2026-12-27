@@ -205,7 +205,7 @@ class _ReceptionScreenState extends State<ReceptionScreen>
     if (!mounted ||
         !await _confirm(
           '사전 송금 명단 확인',
-          '받은 기록 $rows건을 이체 명단으로 불러와요.\n'
+          '파일에 받은 기록이 $rows건 있어요. 이 축의대에 이미 있는 원본 기록은 건너뛰고 새 기록만 이체 명단에 추가해요.\n'
               '선택한 파일이 이번 예식의 사전 송금 명단인지 확인하세요. '
               '기존 상부상조 장부와 프로필은 바뀌지 않아요.',
           '명단 불러오기',
@@ -568,10 +568,9 @@ class _ReceptionScreenState extends State<ReceptionScreen>
         !await _confirm(
           '받은 마음으로 옮기기',
           '수령 기록 ${(data['transactions'] as List).length}건\n'
-              '이 기기 기준: 새 기록 ${preview.added}건 · 같은 기록 ${preview.overwritten}건\n'
+              '${kind == 'ledger' ? '새 기록 ${preview.added}건을 추가하고 기존 기록 ${preview.overwritten}건은 그대로 둬요.' : '받는 기기에서 추가·덮어쓰기 건수를 확인한 뒤 복원해요.'}\n'
               '이름 미확인 ${s.missingNames.length}건은 받은 장부에서 나중에 보완하세요.\n'
               '0원 $zeros건은 정상 장부에 넣지 않고 CSV에 보존해요.\n'
-              '다른 기기에서도 복원 전에 중복 건수를 확인해요.\n'
               'JSON과 QR에는 이름과 금액이 들어 있어요. 공개하지 마세요.',
           kind == 'ledger' ? '이 기기 장부에 반영' : '계속',
         )) {
@@ -579,12 +578,14 @@ class _ReceptionScreenState extends State<ReceptionScreen>
     }
     if (kind == 'ledger') {
       try {
-        await _store.importBackup(data, expected: preview);
+        await _store.importBackup(
+          data, expected: preview, preserveExistingTransactions: true,
+        );
       } on BackupRestoreConflict {
         _snack('장부가 다른 곳에서 바뀌었어요. 다시 옮기기를 눌러 확인해 주세요.');
         return;
       }
-      _snack('받은 마음 기록을 반영했어요. 같은 번호는 중복 추가하지 않아요.');
+      _snack('새 기록 ${preview.added}건을 추가했어요. 기존 기록은 그대로예요.');
     } else if (kind == 'qr') {
       final parts = BackupQr.encode(bytes);
       if (!mounted) return;
@@ -1186,8 +1187,10 @@ class _ReceptionScreenState extends State<ReceptionScreen>
           () => _run(() async {
             final data = await _readTransfers(qr: true);
             if (data == null) return;
-            await _change((s) => s.importTransfers(data));
+            var count = 0;
+            await _change((s) => count = s.importTransfers(data));
             if (mounted) setState(() => _undoAvailable = false);
+            _snack('이체 $count건을 추가했어요. 같은 원본 기록은 건너뛰어요.');
           }),
           icon: Icons.qr_code_scanner,
         ),

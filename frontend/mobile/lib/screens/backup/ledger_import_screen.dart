@@ -32,7 +32,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
   ImportTable? _table;
   ColumnMapping _mapping = const ColumnMapping();
   List<Category> _categories = const [];
-  Set<LedgerKey> _existing = const {};
+  LedgerSnapshot? _snapshot;
   List<ImportRow>? _rows;
   ({int added, int skipped, int invalid})? _result;
   String? _error;
@@ -119,12 +119,12 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
     final categories = (await store.listCategories())
         .map(Category.fromJson)
         .toList();
-    final keys = await store.existingLedgerKeys();
+    final snapshot = await store.ledgerSnapshot();
     final extension = file.extension ?? '';
     final table = LedgerImport.readTable(bytes, extension);
     if (!mounted) return;
     _categories = categories;
-    _existing = keys;
+    _snapshot = snapshot;
     _connect(table, LedgerImport.guessMapping(table.headers));
   }, '파일을 열지 못했어요. 다시 선택해 주세요.');
 
@@ -141,7 +141,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
       );
     }
     final rows = mapping.complete
-        ? LedgerImport.parseTable(next, mapping, _categories, _existing)
+        ? LedgerImport.parseTable(next, mapping, _categories, _snapshot!.keys)
         : null;
     setState(() {
       _error = null;
@@ -188,18 +188,27 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
       ) ??
       false;
 
-  Future<void> _save(List<ImportRow> rows, int eligible) async {
+  Future<void> _save(List<ImportRow> rows) async {
+    final confirmation = _snapshot!.confirm(rows, _approvedSimilar);
+    if (confirmation.count == 0) return;
     final confirmed = await _confirm(
-      '새 기록 $eligible건을 추가할까요?',
+      '새 기록 ${confirmation.count}건을 추가할까요?',
       '중복과 고칠 행은 빼고 이 기기에만 저장해요. 가장 최근 가져오기만 되돌릴 수 있어요.',
       '확정하고 저장',
     );
     if (!confirmed || !mounted) return;
     await _run(() async {
-      final result = await _store.importLedger(
-        rows,
-        approvedSimilar: _approvedSimilar,
-      );
+      final ({int added, int skipped, int invalid}) result;
+      try {
+        result = await _store.importLedger(confirmation);
+      } on LedgerPreviewConflict {
+        final snapshot = await _store.ledgerSnapshot();
+        if (!mounted) return;
+        _snapshot = snapshot;
+        _connect(_table!, _mapping);
+        setState(() => _error = '장부가 바뀌어 저장하지 않았어요. 새 미리보기를 확인해 주세요.');
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _rows = null;
@@ -211,14 +220,26 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
   }
 
   Future<void> _undo() async {
-    final confirmed = await _confirm(
-      '가장 최근 가져오기를 되돌릴까요?',
-      '그때 추가한 기록만 지워요. 이전 기록과 나중에 직접 추가한 기록은 남아요.',
-      '되돌리기',
-    );
-    if (!confirmed || !mounted) return;
     await _run(() async {
-      final removed = await _store.undoLedgerImport();
+      final preview = await _store.previewLedgerUndo();
+      if (!mounted) return;
+      if (preview == null) {
+        setState(() => _canUndo = false);
+        return;
+      }
+      final confirmed = await _confirm(
+        '가장 최근 가져오기를 되돌릴까요?',
+        '가져온 기록 ${preview.count}건을 지워요. 가져온 뒤 이 기록을 수정한 내용도 함께 지워져요. 그때 만든 사람 중 수정되지 않았고 남은 거래가 없는 사람도 지워져요.',
+        '되돌리기',
+      );
+      if (!confirmed || !mounted) return;
+      final int removed;
+      try {
+        removed = await _store.undoLedgerImport(expected: preview);
+      } on LedgerPreviewConflict {
+        if (mounted) setState(() => _error = '장부가 바뀌어 지우지 않았어요. 되돌리기를 다시 눌러 확인해 주세요.');
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _canUndo = false;
@@ -353,7 +374,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
                   page: _page,
                   busy: _busy,
                   onPage: (page) => setState(() => _page = page),
-                  onSave: (eligible) => _save(rows, eligible),
+                  onSave: () => _save(rows),
                 ),
               ],
               if (_errorRows.isNotEmpty)

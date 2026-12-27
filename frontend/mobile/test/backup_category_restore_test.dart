@@ -9,6 +9,30 @@ import 'package:sangbu_sangjo/screens/backup/backup_screen.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  testWidgets('a long memo warns before exporting to another device', (tester) async {
+    sqfliteFfiInit();
+    final factory = databaseFactoryOrNull;
+    final oldPath = LocalStore.overridePathForTest;
+    databaseFactory = databaseFactoryFfiNoIsolate;
+    LocalStore.overridePathForTest = inMemoryDatabasePath;
+    final store = LocalStore.instance;
+    addTearDown(() async {
+      await store.resetForTest();
+      LocalStore.overridePathForTest = oldPath;
+      databaseFactoryOrNull = factory;
+    });
+    await tester.runAsync(() => store.createTransaction(
+      categoryId: 'sys-01', amount: 100, type: 'expense',
+      transactionDate: '2026-12-26', memo: '가' * 16385,
+    ));
+    await tester.pumpWidget(MaterialApp(home: BackupScreen(store: store)));
+    await tester.tap(find.text('백업 파일 만들기'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('두 기기 모두 1.1.11 이상'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
     'restore requires a new confirmation when another writer changes a row',
     (tester) async {

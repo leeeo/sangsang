@@ -32,6 +32,87 @@ void main() {
 
   final store = LocalStore.instance;
 
+  test('sheet confirmation is invalidated when an unapproved comparison vanishes', () async {
+    final comparison = await store.createTransaction(
+      categoryId: 'sys-01', amount: 50000, type: 'expense',
+      transactionDate: '2026-12-31', counterpartyName: '가상기존',
+    );
+    final snapshot = await store.ledgerSnapshot();
+    final rows = LedgerImport.parse(Uint8List.fromList(utf8.encode(
+      '날짜,이름,금액,방향\n'
+      '2026-12-31,가상기존,100,보냄\n'
+      '2026-12-31,새입력,10,받음\n',
+    )), 'csv', (await store.listCategories()).map(Category.fromJson).toList(),
+        snapshot.keys);
+    expect(rows.first.similarAmounts, {50000.0});
+    await store.deleteTransaction(comparison['id'] as String);
+    await expectLater(store.importLedger(snapshot.confirm(rows, {})),
+        throwsA(isA<LedgerPreviewConflict>()));
+    expect((await store.exportBackup())['transactions'], isEmpty);
+  });
+
+  test('a transaction day is the day written, not the UTC day', () async {
+    final row = await store.createTransaction(
+      categoryId: 'sys-01', amount: 11.234, type: 'expense',
+      transactionDate: '2024-02-29T00:00:00+09:00',
+    );
+    final date = Transaction.fromJson(row).transactionDate;
+    expect((date.year, date.month, date.day), (2024, 2, 29));
+    expect(await store.exportTransactionsCsv(), contains('\n2024-02-29,'));
+    final endOfMonth = await store.createTransaction(
+      categoryId: 'sys-01', amount: 12, type: 'expense',
+      transactionDate: '2024-02-29T23:00:00-09:00',
+    );
+    final nextUtcDay = Transaction.fromJson(endOfMonth).transactionDate;
+    expect((nextUtcDay.month, nextUtcDay.day), (2, 29));
+    expect((await store.byCategory(year: 2024, month: 2))['total'], 23.234);
+    expect((await store.byCategory(year: 2024, month: 3))['total'], 0);
+  });
+
+  test('a skipped exact duplicate is part of the frozen confirmation', () async {
+    final duplicate = await store.createTransaction(
+      categoryId: 'sys-01', amount: 100, type: 'expense',
+      transactionDate: '2026-12-31', counterpartyName: '가상기존',
+    );
+    final snapshot = await store.ledgerSnapshot();
+    final rows = LedgerImport.parse(Uint8List.fromList(utf8.encode(
+      '날짜,이름,금액,방향\n'
+      '2026-12-31,가상기존,100,보냄\n'
+      '2026-12-31,새입력,10,받음\n',
+    )), 'csv', (await store.listCategories()).map(Category.fromJson).toList(),
+      snapshot.keys);
+    expect(rows.first.duplicate, isTrue);
+    final confirmation = snapshot.confirm(rows, {});
+    expect(confirmation.count, 1);
+    await store.deleteTransaction(duplicate['id'] as String);
+    await expectLater(store.importLedger(confirmation),
+        throwsA(isA<LedgerPreviewConflict>()));
+    expect((await store.listTransactions())['total'], 0);
+  });
+
+  test('undo cannot replace the confirmed import batch with a later batch', () async {
+    final categories = (await store.listCategories()).map(Category.fromJson).toList();
+    Future<void> import(String name) async {
+      final snapshot = await store.ledgerSnapshot();
+      final bytes = Uint8List.fromList(utf8.encode(
+        '날짜,이름,금액,방향\n2026-12-31,$name,100,받음\n',
+      ));
+      await store.importLedger(snapshot.confirm(
+        LedgerImport.parse(bytes, 'csv', categories, snapshot.keys), {},
+      ));
+    }
+    await import('가상 A');
+    final preview = (await store.previewLedgerUndo())!;
+    expect(preview.count, 1);
+    await import('가상 B');
+    await expectLater(store.undoLedgerImport(expected: preview),
+      throwsA(isA<LedgerPreviewConflict>()));
+    expect((await store.listTransactions())['total'], 2);
+    expect(await store.undoLedgerImport(expected: await store.previewLedgerUndo()), 1);
+    final rows = (await store.listTransactions())['items'] as List;
+    expect(rows.single['counterparty_name'], '가상 A');
+  });
+
   test('백업 한 파일의 중복 기록 ID는 쓰기 전에 거절한다', () async {
     await store.createTransaction(
       categoryId: 'sys-01', amount: 100, type: 'expense',
@@ -58,16 +139,22 @@ void main() {
 
   test('미리보기는 기록을 쓰지 않고, 저장 시점에 중복을 다시 확인한다', () async {
     final cats = (await store.listCategories()).map(Category.fromJson).toList();
-    final rows = LedgerImport.parse(Uint8List.fromList(utf8.encode(
+    final bytes = Uint8List.fromList(utf8.encode(
       '${LedgerImport.template}2026-11-26,합성,500,받음,,\n'
       '2026-11-26,다른 사람,600,보냄,,\n2026-11-26,합성,0,받음,,',
-    )), 'csv', cats, await store.existingLedgerKeys());
+    ));
+    Future<LedgerConfirmation> preview() async {
+      final snapshot = await store.ledgerSnapshot();
+      return snapshot.confirm(LedgerImport.parse(bytes, 'csv', cats, snapshot.keys), {});
+    }
+    final stale = await preview();
     expect((await store.listTransactions())['total'], 0);
     await store.createTransaction(categoryId: 'sys-15', amount: 500,
       type: 'income', transactionDate: '2026-11-26', counterpartyName: '합성');
-    final skip = await store.importLedger(rows);
+    await expectLater(store.importLedger(stale), throwsA(isA<LedgerPreviewConflict>()));
+    final skip = await store.importLedger(await preview());
     expect(skip, (added: 1, skipped: 1, invalid: 1));
-    final repeated = await store.importLedger(rows);
+    final repeated = await store.importLedger(await preview());
     expect(repeated, (added: 0, skipped: 2, invalid: 1));
     expect((await store.listTransactions())['total'], 2);
     await store.createTransaction(categoryId: 'sys-15', amount: 700,

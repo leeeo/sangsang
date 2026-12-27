@@ -21,7 +21,7 @@ class LedgerImportPreview extends StatelessWidget {
   final int page;
   final bool busy;
   final ValueChanged<int> onPage;
-  final ValueChanged<int> onSave;
+  final VoidCallback onSave;
   final Set<int> approvedSimilar;
   final void Function(int row, bool enabled) onSimilar;
 
@@ -30,15 +30,7 @@ class LedgerImportPreview extends StatelessWidget {
     final theme = Theme.of(context);
     final invalid = rows.where((r) => r.error != null).length;
     final duplicates = rows.where((r) => r.duplicate).length;
-    final eligible = rows
-        .where(
-          (row) =>
-              row.error == null &&
-              !row.duplicate &&
-              (row.similarAmounts.isEmpty ||
-                  approvedSimilar.contains(row.number)),
-        )
-        .length;
+    final eligible = approvedLedgerRows(rows, approvedSimilar).length;
     final pageCount = (rows.length / pageSize).ceil();
     final showRelation = rows.any((r) => r.relation.isNotEmpty);
     return Column(
@@ -170,7 +162,7 @@ class LedgerImportPreview extends StatelessWidget {
             ),
           const SizedBox(height: 16),
           FilledButton(
-            onPressed: busy || eligible == 0 ? null : () => onSave(eligible),
+            onPressed: busy || eligible == 0 ? null : onSave,
             child: Text('문제없는 새 기록 $eligible건만 추가'),
           ),
         ],

@@ -263,7 +263,12 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
           record != null && _amountCtrl.text.trim() == _initialValues.$1
           ? record.amount
           : double.parse(_amountCtrl.text.trim().replaceAll(',', ''));
-      final date = DateFormat('yyyy-MM-dd').format(_date);
+      final originalDay = record?.transactionDate;
+      final sameDay = originalDay != null &&
+          (_date.year, _date.month, _date.day) ==
+              (originalDay.year, originalDay.month, originalDay.day);
+      final date = (sameDay ? record?.storedTransactionDate : null) ??
+          DateFormat('yyyy-MM-dd').format(_date);
       final name = _counterpartyCtrl.text.trim();
       final memo = _memoCtrl.text.trim();
       saved = record == null

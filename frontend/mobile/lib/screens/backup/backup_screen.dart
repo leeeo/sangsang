@@ -97,7 +97,9 @@ class _BackupScreenState extends State<BackupScreen> {
   Future<void> _exportJson() async {
     setState(() => _busy = true);
     try {
-      final bytes = BackupFormat.encode(await _store.exportBackup());
+      final data = await _store.exportBackup();
+      final bytes = BackupFormat.encode(data);
+      if (!mounted || !await _confirmReceiverVersion(data)) return;
       final fileName = 'sangsang-backup-${_todayStamp()}.json';
       if (kIsWeb) {
         downloadBytesFile(fileName, bytes, 'application/json');
@@ -126,6 +128,27 @@ class _BackupScreenState extends State<BackupScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<bool> _confirmReceiverVersion(Map<String, dynamic> data) async {
+    if (!BackupFormat.needsUpdatedReceiver(data)) return true;
+    return await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('긴 메모가 들어 있어요'),
+        content: const Text('두 기기에서 장부를 옮길 때는 두 기기 모두 1.1.11 이상으로 업데이트해 주세요. 이전 버전에서는 이 백업을 열 수 없어요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('계속'),
+          ),
+        ],
+      ),
+    ) ?? false;
   }
 
   Future<void> _exportCsv() async {
@@ -157,6 +180,7 @@ class _BackupScreenState extends State<BackupScreen> {
     setState(() => _busy = true);
     try {
       final data = await _store.exportBackup();
+      if (!mounted || !await _confirmReceiverVersion(data)) return;
       final parts = BackupQr.encode(BackupFormat.encode(data));
       if (!mounted) return;
       await Navigator.push<void>(

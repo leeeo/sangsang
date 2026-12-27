@@ -5,6 +5,13 @@ abstract final class BackupFormat {
   static const maxBytes = 8 * 1024 * 1024;
   static const maxRows = 20000;
   static const maxTextLength = 16384;
+  static bool needsUpdatedReceiver(Map<String, dynamic> data) =>
+      (data['transactions'] as List).any(
+        (row) => ((row['memo'] as String?)?.length ?? 0) > maxTextLength,
+      ) ||
+      (data['relationships'] as List).any(
+        (row) => ((row['notes'] as String?)?.length ?? 0) > maxTextLength,
+      );
   static const duplicateId = FormatException(
     '백업 파일에 같은 항목이 두 번 들어 있어요. 이 파일은 가져올 수 없어요.',
   );

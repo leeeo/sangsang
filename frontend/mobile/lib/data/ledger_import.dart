@@ -5,6 +5,7 @@ import 'package:cp949_codec/cp949_codec.dart';
 
 import '../models/category.dart';
 import 'backup_format.dart';
+import 'ledger_date.dart';
 import 'visible_text.dart';
 import 'xlsx_rows.dart';
 
@@ -34,7 +35,7 @@ LedgerKey ledgerKey(
   num amount,
   String direction,
 ) => (
-  date: date.split('T').first,
+  date: ledgerDateText(date),
   person: (person ?? '').trim().toLowerCase(),
   amount: amount.toDouble(),
   direction: direction,
@@ -74,6 +75,15 @@ class ImportRow {
   String get person => visibleText(cells[1]);
   String get memo => visibleText(cells[5]);
 }
+
+Iterable<ImportRow> approvedLedgerRows(
+  Iterable<ImportRow> rows,
+  Set<int> approvedSimilar,
+) => rows.where((row) =>
+    row.error == null &&
+    row.key != null &&
+    !row.duplicate &&
+    (row.similarAmounts.isEmpty || approvedSimilar.contains(row.number)));
 
 /// Ledger fields a file column can be connected to.
 enum ImportField {

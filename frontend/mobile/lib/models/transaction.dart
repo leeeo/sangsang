@@ -1,3 +1,5 @@
+import '../data/ledger_date.dart';
+
 const transactionEvents = {
   '': '선택 안 함',
   'wedding': '결혼식',
@@ -15,6 +17,7 @@ class Transaction {
   final double amount;
   final String type; // income | expense
   final DateTime transactionDate;
+  final String? storedTransactionDate;
   final String? counterpartyName;
   final String? memo;
   final String? eventType;
@@ -27,6 +30,7 @@ class Transaction {
     required this.amount,
     required this.type,
     required this.transactionDate,
+    this.storedTransactionDate,
     this.counterpartyName,
     this.memo,
     this.eventType,
@@ -39,7 +43,8 @@ class Transaction {
         categoryId: json['category_id'],
         amount: double.parse(json['amount'].toString()),
         type: json['type'],
-        transactionDate: DateTime.parse(json['transaction_date']),
+        transactionDate: parseLedgerDate(json['transaction_date'] as String),
+        storedTransactionDate: json['transaction_date'] as String,
         counterpartyName: json['counterparty_name'],
         memo: json['memo'],
         eventType: json['event_type'],
@@ -48,7 +53,6 @@ class Transaction {
 
   bool get isExpense => type == 'expense';
 }
-
 class TransactionListResponse {
   final List<Transaction> items;
   final int total;
