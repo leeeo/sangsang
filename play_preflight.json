@@ -12,9 +12,9 @@
         "minimum_actual_installs": 12
       },
       "previous_release": {
-        "version_code": 12,
-        "version_name": "1.1.9",
-        "highest_uploaded_version_code": 12,
+        "version_code": 13,
+        "version_name": "1.1.10",
+        "highest_uploaded_version_code": 13,
         "permissions": [
           "android.permission.POST_NOTIFICATIONS",
           "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -203,6 +203,11 @@
         }
       },
       "features_released": {
+        "edit_records_large_text_and_restore_preview": [
+          "기록 상세에서 이름, 금액, 날짜와 메모 등을 고칠 수 있어요.",
+          "글자를 크게 해도 기록에서 누구인지 구별하기 쉬워졌어요.",
+          "백업을 가져오기 전에 추가·덮어쓰기 건수와 프로필 이름을 확인할 수 있어요."
+        ],
         "compact_layout_and_restore_labels": [
           "기록과 사람 목록을 한 화면에서 더 많이 볼 수 있습니다. 사람별 내역, 돌아보기, 기록 보관 화면도 보기 쉽게 정리했습니다. 백업을 복원한 직후 일부 분류가 '분류 미지정'으로 보이던 문제를 고쳤습니다."
         ],
