@@ -40,6 +40,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
   bool _canUndo = false;
   List<ImportRow> _errorRows = const [];
   int _page = 0;
+  final _approvedSimilar = <int>{};
 
   @override
   void initState() {
@@ -147,6 +148,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
       _table = next;
       _mapping = mapping;
       _rows = rows;
+      _approvedSimilar.clear();
       _page = 0;
       _errorRows = [...?rows?.where((r) => r.error != null)];
     });
@@ -194,7 +196,10 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
     );
     if (!confirmed || !mounted) return;
     await _run(() async {
-      final result = await _store.importLedger(rows);
+      final result = await _store.importLedger(
+        rows,
+        approvedSimilar: _approvedSimilar,
+      );
       if (!mounted) return;
       setState(() {
         _rows = null;
@@ -337,6 +342,14 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
                 const SizedBox(height: 24),
                 LedgerImportPreview(
                   rows: rows,
+                  approvedSimilar: _approvedSimilar,
+                  onSimilar: (row, enabled) => setState(() {
+                    if (enabled) {
+                      _approvedSimilar.add(row);
+                    } else {
+                      _approvedSimilar.remove(row);
+                    }
+                  }),
                   page: _page,
                   busy: _busy,
                   onPage: (page) => setState(() => _page = page),

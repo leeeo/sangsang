@@ -4,6 +4,10 @@ import 'dart:typed_data';
 abstract final class BackupFormat {
   static const maxBytes = 8 * 1024 * 1024;
   static const maxRows = 20000;
+  static const maxTextLength = 16384;
+  static const duplicateId = FormatException(
+    '백업 파일에 같은 항목이 두 번 들어 있어요. 이 파일은 가져올 수 없어요.',
+  );
   static const tooLarge = '백업 파일은 8MB 이하여야 해요.';
   static const invalid = FormatException('올바른 상부상조 JSON 백업 파일이 아니에요.');
   static const _tooDeep = FormatException('백업 파일 구조가 너무 복잡해요.');
@@ -98,13 +102,21 @@ abstract final class BackupFormat {
       }
       total += rows.length;
       if (total > maxRows) throw _tooMany;
+      final ids = <String>{};
       for (final row in rows) {
         if (row is! Map || !entry.value.every(row.containsKey)) throw invalid;
         for (final field in row.entries) {
           final value = field.value;
           final key = field.key;
           if (_optional[entry.key]!.contains(key)) {
-            if (value != null && !_text(value)) throw invalid;
+            // Earlier app versions saved unrestricted ledger memos. Preserve
+            // them within the existing whole-file byte limit.
+            final limit =
+                (entry.key == 'transactions' && key == 'memo') ||
+                    (entry.key == 'relationships' && key == 'notes')
+                ? maxBytes
+                : maxTextLength;
+            if (value != null && !_text(value, limit)) throw invalid;
           } else if (!entry.value.contains(key)) {
             throw invalid;
           } else {
@@ -120,12 +132,13 @@ abstract final class BackupFormat {
             if (!valid) throw invalid;
           }
         }
+        if (!ids.add(row['id'] as String)) throw duplicateId;
         if (entry.key == 'profile' && row['id'] != 'local-user') throw invalid;
       }
     }
   }
 
-  static bool _text(Object? v, [int max = 16384]) =>
+  static bool _text(Object? v, [int max = maxTextLength]) =>
       v is String && v.length <= max && !v.contains('\u0000');
   static bool _date(Object? v) =>
       v is String && v.length <= 64 && DateTime.tryParse(v) != null;

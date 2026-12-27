@@ -2,14 +2,35 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:path/path.dart' as p;
+import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/analytics.dart';
+import '../models/transaction.dart' as model;
 import 'backup_format.dart';
 import 'ledger_import.dart';
 import 'ledger_import_undo.dart';
 import 'visible_text.dart';
 import 'web_db_factory.dart';
+
+class RecordEditConflict implements Exception {
+  const RecordEditConflict({required this.deleted});
+  final bool deleted;
+}
+
+class BackupRestoreConflict implements Exception {
+  const BackupRestoreConflict();
+}
+
+class BackupPreview {
+  const BackupPreview._(this.added, this.overwritten, this.addsMetadata, this._state);
+
+  final int added;
+  final int overwritten;
+  final bool addsMetadata;
+  final Map<String, Map<String, Object?>> _state;
+  String? get currentProfile => _state['profile:local-user']?['name'] as String?;
+}
 
 /// 로컬 우선 모드(APP_MODE=local)의 데이터 저장소 (기기 내 SQLite).
 ///
@@ -263,6 +284,7 @@ class LocalStore {
 
   Future<void> updateTransaction(
     String id, {
+    model.Transaction? expected,
     required String categoryId,
     required double amount,
     required String type,
@@ -274,6 +296,22 @@ class LocalStore {
     final db = await _database;
     final name = _emptyToNull(counterpartyName);
     await db.transaction((txn) async {
+      if (expected != null) {
+        final row = await _transactionById(txn, id);
+        if (row == null) throw const RecordEditConflict(deleted: true);
+        final current = model.Transaction.fromJson(row);
+        if ((
+          current.id, current.categoryId, current.amount, current.type,
+          current.transactionDate, current.counterpartyName, current.memo,
+          current.eventType, current.createdAt,
+        ) != (
+          expected.id, expected.categoryId, expected.amount, expected.type,
+          expected.transactionDate, expected.counterpartyName, expected.memo,
+          expected.eventType, expected.createdAt,
+        )) {
+          throw const RecordEditConflict(deleted: false);
+        }
+      }
       final updated = await txn.update(
         'transactions',
         {
@@ -288,9 +326,17 @@ class LocalStore {
         where: 'id = ?',
         whereArgs: [id],
       );
-      if (updated != 1) throw StateError('Record no longer exists');
+      if (updated != 1) throw const RecordEditConflict(deleted: true);
       await _ensureTransactionPerson(txn, name);
     });
+  }
+
+  Future<Map<String, dynamic>?> transactionById(String id) async =>
+      _transactionById(await _database, id);
+
+  Future<Map<String, dynamic>?> _transactionById(DatabaseExecutor db, String id) async {
+    final rows = await db.query('transactions', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : _transactionJson(rows.single);
   }
 
   Future<void> _ensureTransactionPerson(DatabaseExecutor txn, String? name) async {
@@ -316,11 +362,13 @@ class LocalStore {
   };
 
   Future<({int added, int skipped, int invalid})> importLedger(
-    List<ImportRow> rows,
-  ) async {
+    List<ImportRow> rows, {
+    Set<int> approvedSimilar = const {},
+  }) async {
     final db = await _database;
     return db.transaction((txn) async {
       final seen = await _ledgerKeys(txn);
+      final amounts = ledgerAmounts(seen);
       var added = 0, skipped = 0, invalid = 0;
       final batch = txn.batch();
       final transactionIds = <String>[];
@@ -331,10 +379,21 @@ class LocalStore {
           invalid++;
           continue;
         }
-        if (!seen.add(key)) {
+        if (seen.contains(key)) {
           skipped++;
           continue;
         }
+        final similar = amounts[ledgerMatch(key)];
+        if (similar != null &&
+            (!approvedSimilar.contains(row.number) ||
+                !setEquals(similar, row.similarAmounts))) {
+          if (row.similarAmounts.isNotEmpty &&
+              !approvedSimilar.contains(row.number)) {
+            continue;
+          }
+          throw const FormatException('장부에 비슷한 기록이 생겼거나 바뀌었어요. 파일을 다시 선택해 확인해 주세요.');
+        }
+        seen.add(key);
         final now = _nowIso();
         final id = _newId();
         transactionIds.add(id);
@@ -606,34 +665,75 @@ class LocalStore {
   Future<({int added, int overwritten})> previewBackup(
     Map<String, dynamic> data,
   ) async {
-    final ids = (data['transactions'] as List)
-        .map((row) => (row as Map)['id'] as String)
-        .toSet()
-        .toList();
+    final preview = await prepareBackupRestore(data);
+    return (added: preview.added, overwritten: preview.overwritten);
+  }
+
+  Future<BackupPreview> prepareBackupRestore(Map<String, dynamic> data) async {
+    BackupFormat.validate(data);
     final db = await _database;
-    var overwritten = 0;
-    for (var i = 0; i < ids.length; i += 400) {
-      final group = ids.skip(i).take(400).toList();
-      final result = await db.query(
-        'transactions',
-        columns: ['id'],
-        where: 'id IN (${List.filled(group.length, '?').join(',')})',
-        whereArgs: group,
+    return db.transaction((txn) async {
+      final state = await _backupState(txn, data);
+      final overwritten = state.keys.where((key) => key.startsWith('transactions:')).length;
+      final addsMetadata =
+          (data['categories'] as List).any((row) => !state.containsKey('categories:${row['id']}')) ||
+          (data['relationships'] as List).any((row) =>
+              !state.containsKey('relationships:${row['id']}') &&
+              !state.containsKey('relationships:counterparty_name:${row['counterparty_name']}'));
+      return BackupPreview._(
+        (data['transactions'] as List).length - overwritten, overwritten, addsMetadata, state,
       );
-      overwritten += result.length;
+    });
+  }
+
+  Future<Map<String, Map<String, Object?>>> _backupState(
+    DatabaseExecutor txn, Map<String, dynamic> data,
+  ) async {
+    final state = <String, Map<String, Object?>>{};
+    Future<void> capture(String table, String column, List<String> ids) async {
+      for (var i = 0; i < ids.length; i += 400) {
+        final group = ids.skip(i).take(400).toList();
+        final rows = await txn.query(table,
+          where: '$column IN (${List.filled(group.length, '?').join(',')})',
+          whereArgs: group,
+        );
+        for (final row in rows) {
+          state['$table:${column == 'id' ? '' : '$column:'}${row[column]}'] = row;
+        }
+      }
     }
-    return (added: ids.length - overwritten, overwritten: overwritten);
+
+    List<String> values(String table, String column) => [
+      for (final row in data[table] as List) (row as Map)[column] as String,
+    ];
+    await capture('profile', 'id', [localUserId]);
+    for (final table in ['categories', 'relationships', 'transactions']) {
+      final ids = values(table, 'id').toSet();
+      if (table == 'categories') ids.addAll(values('transactions', 'category_id'));
+      await capture(table, 'id', ids.toList());
+    }
+    await capture('relationships', 'counterparty_name',
+      values('relationships', 'counterparty_name'),
+    );
+    return state;
   }
 
   /// 백업 Map을 로컬 DB에 복원한다. 반환값 = 복원된 거래 수.
   /// 멱등: 재설치 후 빈 DB 복원 + 기존 DB 병합 모두 안전.
   ///   - profile/transactions: id 기준 replace (재-import 시 중복 없음)
   ///   - categories/relationships: 충돌 시 ignore (기존 항목 유지)
-  Future<int> importBackup(Map<String, dynamic> data) async {
+  Future<int> importBackup(Map<String, dynamic> data, {BackupPreview? expected}) async {
     BackupFormat.validate(data);
     final db = await _database;
     var restored = 0;
     await db.transaction((txn) async {
+      if (expected != null) {
+        final state = await _backupState(txn, data);
+        if (state.length != expected._state.length ||
+            state.entries.any((entry) => !mapEquals(entry.value, expected._state[entry.key]))) {
+          throw const BackupRestoreConflict();
+        }
+      }
       for (final p in (data['profile'] as List? ?? const [])) {
         await txn.insert('profile', Map<String, Object?>.from(p as Map),
             conflictAlgorithm: ConflictAlgorithm.replace);

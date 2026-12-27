@@ -165,6 +165,7 @@ class TransactionProvider extends ChangeNotifier {
 
   Future<bool> updateTransaction(
     String id, {
+    required Transaction expected,
     required String categoryId,
     required double amount,
     required String type,
@@ -177,6 +178,7 @@ class TransactionProvider extends ChangeNotifier {
       if (AppConfig.isLocal) {
         await _store.updateTransaction(
           id,
+          expected: expected,
           categoryId: categoryId,
           amount: amount,
           type: type,
@@ -203,8 +205,19 @@ class TransactionProvider extends ChangeNotifier {
       }
       await refresh();
       return true;
+    } on RecordEditConflict {
+      rethrow;
     } catch (_) {
       return false;
     }
+  }
+
+  Future<Transaction?> readTransaction(String id) async {
+    if (AppConfig.isLocal) {
+      final row = await _store.transactionById(id);
+      return row == null ? null : Transaction.fromJson(row);
+    }
+    final response = await apiClient.dio.get('/transactions/$id');
+    return Transaction.fromJson(response.data as Map<String, dynamic>);
   }
 }

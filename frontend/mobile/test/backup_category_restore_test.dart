@@ -9,6 +9,71 @@ import 'package:sangbu_sangjo/screens/backup/backup_screen.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
+  testWidgets(
+    'restore requires a new confirmation when another writer changes a row',
+    (tester) async {
+      sqfliteFfiInit();
+      final oldFactory = databaseFactoryOrNull;
+      databaseFactory = databaseFactoryFfiNoIsolate;
+      LocalStore.overridePathForTest = inMemoryDatabasePath;
+      final store = LocalStore.instance;
+      addTearDown(() async {
+        await store.resetForTest();
+        LocalStore.overridePathForTest = null;
+        databaseFactoryOrNull = oldFactory;
+      });
+      final before = (await tester.runAsync(() async {
+        await store.createProfile('QA Profile');
+        await store.createTransaction(
+          categoryId: 'sys-01',
+          amount: 30000,
+          type: 'expense',
+          transactionDate: '2026-12-26',
+        );
+        return store.exportBackup();
+      }))!;
+      final id =
+          ((before['transactions'] as List).single as Map)['id'] as String;
+      final auth = AuthProvider(store: store);
+      final cats = CategoryProvider(store: store);
+      addTearDown(auth.dispose);
+      addTearDown(cats.dispose);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
+            ChangeNotifierProvider<CategoryProvider>.value(value: cats),
+          ],
+          child: MaterialApp(
+            home: BackupScreen(
+              sharedBackup: BackupFormat.encode(before),
+              store: store,
+            ),
+            routes: {'/home': (_) => const Scaffold(body: Text('QA Home'))},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('이미 있는 기록 덮어쓰기: 1건'), findsOneWidget);
+      await tester.runAsync(
+        () => store.updateTransaction(
+          id,
+          categoryId: 'sys-01',
+          amount: 200000,
+          type: 'expense',
+          transactionDate: '2026-12-26',
+        ),
+      );
+      await tester.tap(find.text('덮어쓰고 가져오기'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('다시 확인'), findsOneWidget);
+      expect(find.text('이미 있는 기록 덮어쓰기: 1건'), findsOneWidget);
+      final stored =
+          (await tester.runAsync(store.listTransactions))!['items'] as List;
+      expect(stored.single['amount'], 200000);
+    },
+  );
+
   testWidgets('confirmed restore refreshes a warm category cache before home', (
     tester,
   ) async {
@@ -169,12 +234,13 @@ void main() {
           findsOneWidget,
         );
         final warning = sameId || rename;
-        expect(find.text(warning ? '덮어쓰고 가져오기' : '0건 추가하기'), findsOneWidget);
+        expect(find.text(warning ? '덮어쓰고 가져오기' : '닫기'), findsOneWidget);
+        if (!warning) expect(find.text('추가할 내용이 없어요.'), findsOneWidget);
         expect(
           find.bySemanticsLabel('프로필 이름이 파일에 있는 이름으로 바뀌어요.'),
           rename ? findsOneWidget : findsNothing,
         );
-        await tester.tap(find.text('취소'));
+        await tester.tap(find.text(warning ? '취소' : '닫기'));
         await tester.pumpAndSettle();
         expect(find.byType(AlertDialog), findsNothing);
         await tester.runAsync(() async {

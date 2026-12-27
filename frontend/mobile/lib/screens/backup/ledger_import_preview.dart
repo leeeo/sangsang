@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/ledger_import.dart';
 import '../../data/visible_text.dart';
+import '../../widgets/amount_text.dart';
 
 class LedgerImportPreview extends StatelessWidget {
   const LedgerImportPreview({
@@ -11,6 +12,8 @@ class LedgerImportPreview extends StatelessWidget {
     required this.busy,
     required this.onPage,
     required this.onSave,
+    required this.approvedSimilar,
+    required this.onSimilar,
   });
 
   static const pageSize = 10;
@@ -19,13 +22,23 @@ class LedgerImportPreview extends StatelessWidget {
   final bool busy;
   final ValueChanged<int> onPage;
   final ValueChanged<int> onSave;
+  final Set<int> approvedSimilar;
+  final void Function(int row, bool enabled) onSimilar;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final invalid = rows.where((r) => r.error != null).length;
     final duplicates = rows.where((r) => r.duplicate).length;
-    final eligible = rows.length - invalid - duplicates;
+    final eligible = rows
+        .where(
+          (row) =>
+              row.error == null &&
+              !row.duplicate &&
+              (row.similarAmounts.isEmpty ||
+                  approvedSimilar.contains(row.number)),
+        )
+        .length;
     final pageCount = (rows.length / pageSize).ceil();
     final showRelation = rows.any((r) => r.relation.isNotEmpty);
     return Column(
@@ -68,16 +81,45 @@ class LedgerImportPreview extends StatelessWidget {
                             width: 184,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Text(
-                                switch (row.error) {
-                                  final message? => '고칠 것: $message',
-                                  null when row.duplicate => '이미 있는 기록',
-                                  null => '정상',
-                                },
-                                style: row.error == null
-                                    ? null
-                                    : TextStyle(color: theme.colorScheme.error),
-                              ),
+                              child: row.similarAmounts.isNotEmpty
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text('비슷한 기록이 있어요'),
+                                        Text(
+                                          '파일: ${formatKRW(row.key!.amount)}',
+                                        ),
+                                        Text(
+                                          '장부: ${row.similarAmounts.map(formatKRW).join(', ')}',
+                                        ),
+                                        CheckboxListTile(
+                                          title: const Text('그래도 추가'),
+                                          contentPadding: EdgeInsets.zero,
+                                          value: approvedSimilar.contains(
+                                            row.number,
+                                          ),
+                                          onChanged: busy
+                                              ? null
+                                              : (value) => onSimilar(
+                                                  row.number,
+                                                  value ?? false,
+                                                ),
+                                        ),
+                                      ],
+                                    )
+                                  : Text(
+                                      switch (row.error) {
+                                        final message? => '고칠 것: $message',
+                                        null when row.duplicate => '이미 있는 기록',
+                                        null => '정상',
+                                      },
+                                      style: row.error == null
+                                          ? null
+                                          : TextStyle(
+                                              color: theme.colorScheme.error,
+                                            ),
+                                    ),
                             ),
                           ),
                         ),

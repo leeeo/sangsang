@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../data/backup_format.dart';
 import '../../data/visible_text.dart';
 import '../../providers/relationship_provider.dart';
 import '../../widgets/app_shell.dart';
@@ -113,6 +114,9 @@ class _RelationshipFormScreenState extends State<RelationshipFormScreen> {
                         errorMaxLines: 3,
                       ),
                       validator: (value) {
+                        if (value?.contains('\u0000') == true) {
+                          return '이름에 읽을 수 없는 문자가 있어요.';
+                        }
                         if (value == null || visibleText(value).isEmpty) {
                           return '이름을 입력해 주세요.';
                         }
@@ -152,6 +156,15 @@ class _RelationshipFormScreenState extends State<RelationshipFormScreen> {
                     TextFormField(
                       key: const ValueKey('person-notes'),
                       controller: _notesCtrl,
+                      validator: (value) {
+                        if (value?.contains('\u0000') == true) {
+                          return '내용에 읽을 수 없는 문자가 있어요.';
+                        }
+                        if ((value?.length ?? 0) > BackupFormat.maxTextLength) {
+                          return '16,384자 이내로 입력해 주세요.';
+                        }
+                        return null;
+                      },
                       enabled: !_isSubmitting,
                       decoration: const InputDecoration(
                         labelText: '기억할 내용 (선택)',

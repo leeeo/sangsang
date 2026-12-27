@@ -978,6 +978,22 @@ void main() {
     },
   );
 
+  testWidgets('record summary keeps the won unit visible at 320 and 200%', (
+    tester,
+  ) async {
+    await mount(tester, const TransactionListScreen(),
+      width: 320, scale: 2, review: true);
+    final amount = find.textContaining('123,458,339,012원').first;
+    final paragraph = tester.renderObject<RenderParagraph>(amount);
+    const unit = '123,458,339,012원';
+    final plain = paragraph.text.toPlainText();
+    final unitEnd = plain.indexOf(unit) + unit.length;
+    final box = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: unitEnd - 1, extentOffset: unitEnd),
+    ).single;
+    expect(box.right, lessThanOrEqualTo(paragraph.size.width + 0.1));
+  });
+
   testWidgets('review record detail, deletion and applied filters', (
     tester,
   ) async {

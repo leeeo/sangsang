@@ -32,6 +32,30 @@ void main() {
 
   final store = LocalStore.instance;
 
+  test('백업 한 파일의 중복 기록 ID는 쓰기 전에 거절한다', () async {
+    await store.createTransaction(
+      categoryId: 'sys-01', amount: 100, type: 'expense',
+      transactionDate: '2026-12-26',
+    );
+    final before = await store.exportBackup();
+    final row = Map<String, dynamic>.from((before['transactions'] as List).single);
+    final duplicate = {...before, 'transactions': [row, {...row, 'amount': 200}]};
+    await expectLater(store.importBackup(duplicate), throwsFormatException);
+    expect((await store.exportBackup())['transactions'], before['transactions']);
+  });
+
+  test('1.1.10에서 저장 가능한 긴 메모도 잘리지 않고 백업 왕복한다', () async {
+    final memo = '가' * 16385;
+    await store.createTransaction(
+      categoryId: 'sys-01', amount: 100, type: 'expense',
+      transactionDate: '2026-12-26', memo: memo,
+    );
+    final decoded = BackupFormat.decode(BackupFormat.encode(await store.exportBackup()));
+    await store.resetForTest();
+    await store.importBackup(decoded);
+    expect(((await store.listTransactions())['items'] as List).single['memo'], memo);
+  });
+
   test('미리보기는 기록을 쓰지 않고, 저장 시점에 중복을 다시 확인한다', () async {
     final cats = (await store.listCategories()).map(Category.fromJson).toList();
     final rows = LedgerImport.parse(Uint8List.fromList(utf8.encode(

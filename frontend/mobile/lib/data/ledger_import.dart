@@ -15,6 +15,19 @@ typedef LedgerKey = ({
   String direction,
 });
 
+typedef LedgerMatch = ({String date, String person, String direction});
+
+LedgerMatch ledgerMatch(LedgerKey key) =>
+    (date: key.date, person: key.person, direction: key.direction);
+
+Map<LedgerMatch, Set<double>> ledgerAmounts(Set<LedgerKey> keys) {
+  final amounts = <LedgerMatch, Set<double>>{};
+  for (final key in keys) {
+    (amounts[ledgerMatch(key)] ??= {}).add(key.amount);
+  }
+  return amounts;
+}
+
 LedgerKey ledgerKey(
   String date,
   String? person,
@@ -41,6 +54,7 @@ class ImportRow {
   final LedgerKey? key;
   final String? categoryId;
   final bool duplicate;
+  final Set<double> similarAmounts;
 
   /// One of the relationship types the app offers, or '' when the file has
   /// none. Rows with an error keep the text as typed.
@@ -53,6 +67,7 @@ class ImportRow {
     this.key,
     this.categoryId,
     this.duplicate = false,
+    this.similarAmounts = const {},
     this.relation = '',
   });
 
@@ -311,6 +326,7 @@ abstract final class LedgerImport {
     if (!mapping.complete) throw missingColumns(mapping);
     final used = mapping.columns.values.toSet();
     final seen = {...existing};
+    final amounts = ledgerAmounts(existing);
     String at(SheetRow row, ImportField field) {
       final column = mapping[field];
       return column == null || column >= row.cells.length
@@ -349,7 +365,16 @@ abstract final class LedgerImport {
       } else if (table.isCsv && row.cells.length != table.headers.length) {
         result.add(bad('쉼표와 열 개수(${table.headers.length}개)를 확인해 주세요.'));
       } else {
-        result.add(_validate(row.number, cells, relation, categories, seen));
+        final rowResult = _validate(row.number, cells, relation, categories, seen);
+        final key = rowResult.key;
+        final similar = key == null || rowResult.duplicate
+            ? null
+            : amounts[ledgerMatch(key)];
+        result.add(similar == null ? rowResult : ImportRow(
+          rowResult.number, rowResult.cells, key: key,
+          categoryId: rowResult.categoryId, relation: rowResult.relation,
+          similarAmounts: Set.unmodifiable(similar),
+        ));
       }
     }
     return result;

@@ -207,13 +207,34 @@ class _BackupScreenState extends State<BackupScreen> {
 
   Future<void> _restoreBackup(Uint8List bytes) async {
     final data = BackupFormat.decode(bytes);
-    final preview = await _store.previewBackup(data);
-    final currentProfile = (await _store.getProfile())?['username'] as String?;
     final fileProfiles = data['profile'] as List;
     final fileProfile = (fileProfiles.firstOrNull as Map?)?['name'] as String?;
+    var changed = false;
+    while (mounted) {
+      final preview = await _store.prepareBackupRestore(data);
+      if (!mounted) return;
+      if (!await _confirmRestore(preview, fileProfile, changed: changed) ||
+          !mounted) {
+        return;
+      }
+      try {
+        await _applyRestore(data, preview);
+        return;
+      } on BackupRestoreConflict {
+        changed = true;
+      }
+    }
+  }
+
+  Future<bool> _confirmRestore(
+    BackupPreview preview,
+    String? fileProfile, {
+    required bool changed,
+  }) async {
+    final currentProfile = preview.currentProfile;
     final changesProfile = fileProfile != null && fileProfile != currentProfile;
     final overwrites = preview.overwritten > 0 || changesProfile;
-    if (!mounted) return;
+    final nothing = preview.added == 0 && !overwrites && !preview.addsMetadata;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -223,6 +244,11 @@ class _BackupScreenState extends State<BackupScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (changed) ...[
+              const Text('장부가 다른 곳에서 바뀌었어요. 가져올 내용을 다시 확인해 주세요.'),
+              const SizedBox(height: LeeeoSpace.sm),
+            ],
+            if (nothing) const Text('추가할 내용이 없어요.'),
             Text('새로 추가: ${preview.added}건'),
             Text('이미 있는 기록 덮어쓰기: ${preview.overwritten}건'),
             const SizedBox(height: LeeeoSpace.sm),
@@ -241,10 +267,11 @@ class _BackupScreenState extends State<BackupScreen> {
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('취소'),
-          ),
+          if (!nothing)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('취소'),
+            ),
           FilledButton(
             style: overwrites
                 ? FilledButton.styleFrom(
@@ -252,19 +279,30 @@ class _BackupScreenState extends State<BackupScreen> {
                     foregroundColor: Theme.of(context).colorScheme.onError,
                   )
                 : null,
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(overwrites ? '덮어쓰고 가져오기' : '${preview.added}건 추가하기'),
+            onPressed: () => Navigator.pop(dialogContext, !nothing),
+            child: Text(
+              nothing
+                  ? '닫기'
+                  : overwrites
+                  ? '덮어쓰고 가져오기'
+                      : preview.added > 0 ? '${preview.added}건 추가하기' : '가져오기',
+            ),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    return confirmed == true;
+  }
 
+  Future<void> _applyRestore(
+    Map<String, dynamic> data,
+    BackupPreview preview,
+  ) async {
     // async gap 전에 context 의존 객체를 미리 확보
     final auth = context.read<AuthProvider>();
     final categories = context.read<CategoryProvider>();
     final navigator = Navigator.of(context);
-    final count = await _store.importBackup(data);
+    final count = await _store.importBackup(data, expected: preview);
     try {
       await categories.reloadAfterRestore();
     } catch (_) {

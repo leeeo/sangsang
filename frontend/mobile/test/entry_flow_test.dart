@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:leeeo_app_core/leeeo_app_core.dart';
 import 'package:provider/provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' hide Transaction;
 import 'package:sangbu_sangjo/core/app_theme.dart';
 import 'package:sangbu_sangjo/core/app_config.dart';
 import 'package:sangbu_sangjo/main.dart';
+import 'package:sangbu_sangjo/data/local_store.dart';
+import 'package:sangbu_sangjo/models/transaction.dart';
 import 'package:sangbu_sangjo/models/category.dart';
 import 'package:sangbu_sangjo/models/relationship.dart';
 import 'package:sangbu_sangjo/providers/auth_provider.dart';
@@ -132,7 +135,7 @@ Future<void> _mount(
   WidgetTester tester,
   Widget screen, {
   _Categories? categories,
-  _Records? records,
+  TransactionProvider? records,
   _People? people,
   _Auth? auth,
   double width = 390,
@@ -197,6 +200,50 @@ FormFieldState<String> _field(WidgetTester tester, String key) =>
 
 void main() {
   WidgetController.hitTestWarningShouldBeFatal = true;
+
+  for (final deleted in [false, true]) {
+    testWidgets('stale edit preserves the draft when deleted=$deleted', (tester) async {
+      sqfliteFfiInit();
+      final oldFactory = databaseFactoryOrNull;
+      databaseFactory = databaseFactoryFfiNoIsolate;
+      final store = LocalStore.instance;
+      LocalStore.overridePathForTest = inMemoryDatabasePath;
+      addTearDown(() async {
+        await store.resetForTest();
+        LocalStore.overridePathForTest = null;
+        databaseFactoryOrNull = oldFactory;
+      });
+      final before = (await tester.runAsync(() => store.createTransaction(
+        categoryId: 'sys-01', amount: 30000, type: 'expense',
+        transactionDate: '2026-12-26', counterpartyName: 'QA Original',
+      )))!;
+      final record = Transaction.fromJson(before);
+      await _mount(tester, TransactionFormScreen(record: record),
+        records: TransactionProvider(store: store));
+      await tester.enterText(_key('record-person'), 'QA Draft');
+      await tester.runAsync(() async {
+        if (deleted) {
+          await store.deleteTransaction(record.id);
+        } else {
+          await store.updateTransaction(record.id, categoryId: 'sys-01',
+            amount: 200000, type: 'expense', transactionDate: '2026-12-26',
+            counterpartyName: 'QA Original');
+        }
+      });
+      await _tap(tester, _key('record-save'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('다른 곳에서'), findsOneWidget);
+      expect(find.text('최신 기록 불러오기'), findsOneWidget);
+      expect(tester.widget<TextFormField>(_key('record-person')).controller!.text, 'QA Draft');
+      final rows = (await tester.runAsync(store.listTransactions))!['items'] as List;
+      if (deleted) {
+        expect(rows, isEmpty);
+      } else {
+        expect(rows.single['amount'], 200000);
+        expect(rows.single['counterparty_name'], 'QA Original');
+      }
+    });
+  }
 
   for (final path in ['/login', '/forgot-password']) {
     testWidgets('local startup at $path opens profile setup', (tester) async {
@@ -349,6 +396,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  for (final (field, input) in [
+    ('record-person', '\u200b'),
+    ('record-memo', '가' * 16385),
+  ]) {
+    testWidgets('$field rejects incompatible backup input without cutting it', (
+      tester,
+    ) async {
+      final records = _Records();
+      await _mount(tester, const TransactionFormScreen(
+        initialCounterpartyName: 'QA Person',
+      ), records: records);
+      await _selectCategory(tester, 'sent');
+      await _tap(tester, _key('record-quick-30000'));
+      await tester.ensureVisible(_key(field));
+      await tester.enterText(_key(field), input);
+      await _tap(tester, _key('record-save'));
+      expect(_field(tester, field).hasError, isTrue);
+      expect(tester.widget<TextFormField>(_key(field)).controller!.text, input);
+      expect(records.calls, isEmpty);
+    });
+  }
 
   testWidgets('amount requires positive finite integer KRW within limit',
       (tester) async {

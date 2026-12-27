@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../data/backup_format.dart';
+import '../../data/local_store.dart';
+import '../../data/visible_text.dart';
 import '../../models/transaction.dart';
 import '../../providers/category_provider.dart';
 import '../../providers/transaction_provider.dart';
@@ -51,7 +54,7 @@ class TransactionFormScreen extends StatefulWidget {
 }
 
 class _TransactionFormScreenState extends State<TransactionFormScreen> {
-  final _formKey = GlobalKey<FormState>();
+  var _formKey = GlobalKey<FormState>();
   final _amountCtrl = TextEditingController();
   final _counterpartyCtrl = TextEditingController();
   final _memoCtrl = TextEditingController();
@@ -66,7 +69,9 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   bool _isSubmitting = false;
   bool _saved = false;
 
-  late final _FormValues _initialValues;
+  late _FormValues _initialValues;
+  late Transaction? _original;
+  bool _conflict = false;
   bool get _hasChanges => !_saved && _values != _initialValues;
   bool get _editing => widget.record != null;
 
@@ -88,12 +93,20 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   @override
   void initState() {
     super.initState();
-    final record = widget.record;
+    _fill(widget.record);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadCategories();
+    });
+  }
+
+  void _fill(Transaction? record) {
+    _original = record;
     _type = record?.type ?? widget.initialType;
     _date = record?.transactionDate ?? _initialDate;
     _counterpartyCtrl.text =
         record?.counterpartyName ?? widget.initialCounterpartyName ?? '';
-    _nameUnknown = record != null && _counterpartyCtrl.text.trim().isEmpty;
+    _nameUnknown =
+        record != null && visibleText(_counterpartyCtrl.text).isEmpty;
     _categoryId = record?.categoryId;
     _eventType = record?.eventType == '' ? null : record?.eventType;
     _memoCtrl.text = record?.memo ?? '';
@@ -101,9 +114,56 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       _amountCtrl.text = NumberFormat('#,###.##').format(record.amount);
     }
     _initialValues = _values;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _loadCategories();
-    });
+  }
+
+  Future<void> _loadLatest() async {
+    final record = _original;
+    if (record == null || _isSubmitting) return;
+    setState(() => _isSubmitting = true);
+    try {
+      final latest = await context.read<TransactionProvider>().readTransaction(
+        record.id,
+      );
+      if (!mounted) return;
+      if (latest == null) {
+        setState(
+          () => _saveError = '다른 곳에서 기록을 지웠어요. 불러올 기록이 없어요. 입력한 내용은 그대로예요.',
+        );
+      } else {
+        final load = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: const Text('최신 기록을 불러올까요?'),
+            content: const Text('지금 입력한 내용 대신 현재 장부의 내용이 표시돼요.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('취소'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('불러오기'),
+              ),
+            ],
+          ),
+        );
+        if (mounted && load == true) {
+          setState(() {
+            _fill(latest);
+            _formKey = GlobalKey<FormState>();
+            _conflict = false;
+            _saveError = null;
+          });
+          await _loadCategories();
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saveError = '최신 기록을 불러오지 못했어요. 입력한 내용은 그대로예요.');
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   Future<void> _loadCategories() async {
@@ -138,15 +198,26 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
 
   String? _validatePerson(String? value) {
     if (_nameUnknown) return null;
-    final length = value?.trim().length ?? 0;
+    if (value?.contains('\u0000') == true) return '이름에 읽을 수 없는 문자가 있어요.';
+    final length = visibleText(value ?? '').length;
     if (length == 0) return '이름을 입력하거나 ‘이름을 몰라요’를 선택해 주세요.';
     return length > 100 ? '이름은 100자 이내로 입력해 주세요.' : null;
+  }
+
+  String? _validateMemo(String? value) {
+    final text = value ?? '';
+    if (text == _initialValues.$2) return null;
+    if (text.contains('\u0000')) return '메모에 읽을 수 없는 문자가 있어요.';
+    if (text.length > BackupFormat.maxTextLength) {
+      return '메모는 16,384자 이내로 입력해 주세요.';
+    }
+    return null;
   }
 
   String? _validateAmount(String? value) {
     final text = value?.trim() ?? '';
     // A legacy fractional amount can stay as-is when editing other fields.
-    final original = widget.record;
+    final original = _original;
     if (original != null && text == _initialValues.$1) return null;
     if (text.isEmpty) return '금액을 입력해 주세요.';
     if (!RegExp(r'^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)$').hasMatch(text)) {
@@ -172,7 +243,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   }
 
   Future<void> _submit() async {
-    if (_isSubmitting) return;
+    if (_isSubmitting || _conflict) return;
     final invalid = _formKey.currentState!.validateGranularly();
     if (invalid.isNotEmpty) {
       // The first missing field can be scrolled out of view above the button.
@@ -184,9 +255,10 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       _saveError = null;
     });
     var saved = false;
+    RecordEditConflict? conflict;
     try {
       final provider = context.read<TransactionProvider>();
-      final record = widget.record;
+      final record = _original;
       final amount =
           record != null && _amountCtrl.text.trim() == _initialValues.$1
           ? record.amount
@@ -206,6 +278,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
             )
           : await provider.updateTransaction(
               record.id,
+              expected: record,
               categoryId: _categoryId!,
               amount: amount,
               type: _type,
@@ -214,6 +287,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
               memo: memo,
               eventType: _eventType,
             );
+    } on RecordEditConflict catch (error) {
+      conflict = error;
     } catch (_) {
       saved = false;
     }
@@ -221,7 +296,12 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     setState(() {
       _isSubmitting = false;
       _saved = saved;
-      if (!saved) {
+      if (conflict != null) {
+        _conflict = true;
+        _saveError = conflict.deleted
+            ? '다른 곳에서 기록을 지웠어요. 입력한 내용은 그대로예요.'
+            : '다른 곳에서 기록을 수정했어요. 입력한 내용은 그대로예요.';
+      } else if (!saved) {
         _saveError = '기록을 저장하지 못했어요. 입력한 내용은 그대로 있으니 다시 저장해 주세요.';
       }
     });
@@ -502,6 +582,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                           TextFormField(
                             key: const ValueKey('record-memo'),
                             controller: _memoCtrl,
+                            validator: _validateMemo,
                             enabled: !_isSubmitting,
                             minLines: 2,
                             maxLines: 4,
@@ -538,9 +619,14 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                         ),
                         const SizedBox(height: 8),
                       ],
+                      if (_conflict)
+                        TextButton(
+                          onPressed: _isSubmitting ? null : _loadLatest,
+                          child: const Text('최신 기록 불러오기'),
+                        ),
                       FilledButton.icon(
                         key: const ValueKey('record-save'),
-                        onPressed: _isSubmitting ? null : _submit,
+                        onPressed: _isSubmitting || _conflict ? null : _submit,
                         icon: _isSubmitting
                             ? const DelayedSpinner()
                             : const Icon(Icons.check),

@@ -563,7 +563,7 @@ class _ReceptionScreenState extends State<ReceptionScreen>
     final zeros = s.entries.where((e) => e.amount == 0).length;
     final data = s.toBackup();
     final bytes = BackupFormat.encode(data);
-    final preview = await _store.previewBackup(data);
+    final preview = await _store.prepareBackupRestore(data);
     if (!mounted ||
         !await _confirm(
           '받은 마음으로 옮기기',
@@ -578,7 +578,12 @@ class _ReceptionScreenState extends State<ReceptionScreen>
       return;
     }
     if (kind == 'ledger') {
-      await _store.importBackup(data);
+      try {
+        await _store.importBackup(data, expected: preview);
+      } on BackupRestoreConflict {
+        _snack('장부가 다른 곳에서 바뀌었어요. 다시 옮기기를 눌러 확인해 주세요.');
+        return;
+      }
       _snack('받은 마음 기록을 반영했어요. 같은 번호는 중복 추가하지 않아요.');
     } else if (kind == 'qr') {
       final parts = BackupQr.encode(bytes);

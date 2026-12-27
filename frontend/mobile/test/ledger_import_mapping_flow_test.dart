@@ -40,6 +40,37 @@ class _SyntheticPicker extends FilePicker {
 }
 
 void main() {
+  testWidgets('금액만 다른 기존 기록은 가져오기 미리보기에서 기본 제외한다', (tester) async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfiNoIsolate;
+    LocalStore.overridePathForTest = inMemoryDatabasePath;
+    FilePicker.platform = _SyntheticPicker();
+    final store = LocalStore.instance;
+    addTearDown(store.resetForTest);
+    await tester.runAsync(
+      () => store.createTransaction(
+        categoryId: 'sys-10',
+        amount: 100000,
+        type: 'income',
+        transactionDate: '2026-11-28',
+        counterpartyName: '합성 하나',
+      ),
+    );
+    await tester.pumpWidget(const MaterialApp(home: LedgerImportScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('파일 선택'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('저장 전 미리보기'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('비슷한 기록이 있어요'), findsOneWidget);
+    expect(find.textContaining('100,000원'), findsOneWidget);
+    expect(find.textContaining('50,000원'), findsOneWidget);
+    expect(find.text('문제없는 새 기록 1건만 추가'), findsOneWidget);
+  });
+
   testWidgets('열 연결을 바꾸면 미리보기가 따라가고 저장한 가져오기를 되돌릴 수 있다', (tester) async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfiNoIsolate;

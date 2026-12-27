@@ -537,7 +537,8 @@ class _TransactionListScreenState extends State<TransactionListScreen> {
             children: [
               ExcludeSemantics(child: Text('·', style: style)),
               const SizedBox(width: LeeeoSpace.xs),
-              Flexible(child: Text(text, style: style, softWrap: false)),
+              Flexible(child: Text(text, style: style, softWrap:
+                  MediaQuery.textScalerOf(context).scale(14) >= 28)),
             ],
           ),
       ],
