@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:path/path.dart' as p;
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/analytics.dart';
@@ -40,22 +40,46 @@ class LedgerSnapshot {
   LedgerConfirmation confirm(
     List<ImportRow> rows,
     Set<int> approvedSimilar,
-  ) => LedgerConfirmation._(
-    List.unmodifiable(approvedLedgerRows(rows, approvedSimilar)),
-    {
-      for (final row in rows)
-        if (row.key case final key?)
-          ledgerMatch(key): _rows[ledgerMatch(key)] ?? const {},
-    },
-    rows.where((row) => row.duplicate).length,
-    rows.where((row) => row.error != null).length,
-  );
+  ) {
+    final seen = keys;
+    final amounts = ledgerAmounts(seen);
+    final expected = <LedgerMatch, Map<String, Map<String, Object?>>>{};
+    final approved = <_ApprovedLedgerRow>[];
+    var invalid = 0, skipped = 0;
+    for (final row in rows) {
+      final key = row.key;
+      if (row.error != null || key == null) {
+        invalid++;
+        continue;
+      }
+      final match = ledgerMatch(key);
+      final duplicate = !seen.add(key);
+      final similar = duplicate ? const <double>{} : amounts[match] ?? const <double>{};
+      if (row.duplicate != duplicate || !setEquals(row.similarAmounts, similar)) {
+        throw const LedgerPreviewConflict();
+      }
+      expected[match] = _rows[match] ?? const {};
+      if (duplicate) {
+        skipped++;
+      } else if (similar.isEmpty || approvedSimilar.contains(row.number)) {
+        approved.add((
+          key: key, categoryId: row.categoryId!, person: row.person,
+          memo: row.memo, relation: row.relation,
+        ));
+      }
+    }
+    return LedgerConfirmation._(List.unmodifiable(approved), expected, skipped, invalid);
+  }
 }
+
+typedef _ApprovedLedgerRow = ({
+  LedgerKey key, String categoryId, String person, String memo, String relation,
+});
 
 class LedgerConfirmation {
   const LedgerConfirmation._(this._approved, this._expected, this._skipped, this._invalid);
 
-  final List<ImportRow> _approved;
+  final List<_ApprovedLedgerRow> _approved;
   final Map<LedgerMatch, Map<String, Map<String, Object?>>> _expected;
   final int _skipped;
   final int _invalid;
@@ -289,7 +313,8 @@ class LocalStore {
     final args = type != null ? [type] : <Object>[];
     final rows = await db.rawQuery(
       'SELECT * FROM transactions $where '
-      'ORDER BY transaction_date DESC, created_at DESC LIMIT ? OFFSET ?',
+      'ORDER BY ${ledgerDayOrderSql(ledgerDateSql('transaction_date'))} DESC, '
+      'created_at DESC, id ASC LIMIT ? OFFSET ?',
       [...args, limit, skip],
     );
     final total = Sqflite.firstIntValue(await db.rawQuery(
@@ -440,7 +465,7 @@ class LocalStore {
       final transactionIds = <String>[];
       final relationships = <({String id, String? type})>[];
       for (final row in confirmation._approved) {
-        final key = row.key!;
+        final key = row.key;
         final now = _nowIso();
         final id = _newId();
         transactionIds.add(id);
@@ -525,11 +550,15 @@ class LocalStore {
 
   // ── 관계 (상대방별 집계) ──────────────────────────────────────────────
 
-  static const String _relationshipSelect = '''
+  static final String _relationshipSelect = '''
     SELECT r.id, r.counterparty_name, r.relationship_type, r.notes, r.created_at,
            COALESCE(SUM(CASE WHEN t.type = 'expense' THEN t.amount END), 0) AS total_given,
            COALESCE(SUM(CASE WHEN t.type = 'income' THEN t.amount END), 0) AS total_received,
-           MAX(t.transaction_date) AS last_transaction_date
+           (SELECT ${ledgerDateSql('recent.transaction_date')}
+            FROM transactions recent
+            WHERE recent.counterparty_name = r.counterparty_name
+            ORDER BY ${ledgerDayOrderSql(ledgerDateSql('recent.transaction_date'))} DESC
+            LIMIT 1) AS last_transaction_date
     FROM relationships r
     LEFT JOIN transactions t ON t.counterparty_name = r.counterparty_name
   ''';
@@ -538,7 +567,8 @@ class LocalStore {
     final db = await _database;
     final rows = await db.rawQuery(
       '$_relationshipSelect GROUP BY r.id '
-      'ORDER BY last_transaction_date IS NULL, last_transaction_date DESC, r.created_at DESC '
+      'ORDER BY last_transaction_date IS NULL, '
+      '${ledgerDayOrderSql('last_transaction_date')} DESC, r.created_at DESC '
       'LIMIT ?',
       [limit],
     );
@@ -619,7 +649,7 @@ class LocalStore {
       SELECT
         type, counterparty_name, amount
       FROM transactions
-      WHERE substr(transaction_date, 1, 7) = ?
+      WHERE ${ledgerMonthKeySql(ledgerDateSql('transaction_date'))} = ?
     ''', [ym]);
     final received = rows.where((row) => row['type'] == 'income').toList();
     final sent = rows.where((row) => row['type'] == 'expense').toList();
@@ -653,13 +683,13 @@ class LocalStore {
     });
     final db = await _database;
     final rows = await db.rawQuery('''
-      SELECT substr(transaction_date, 1, 7) AS ym,
+      SELECT ${ledgerMonthKeySql(ledgerDateSql('transaction_date'))} AS ym,
         COALESCE(SUM(CASE WHEN type = 'income' THEN amount END), 0) AS income,
         COALESCE(SUM(CASE WHEN type = 'expense' THEN amount END), 0) AS expense
       FROM transactions
-      WHERE substr(transaction_date, 1, 7) >= ?
+      WHERE ${ledgerDayOrderSql(ledgerDateSql('transaction_date'))} >= ?
       GROUP BY ym
-    ''', [monthKeys.first.ym]);
+    ''', [monthKeys.first.year * 10000 + monthKeys.first.month * 100 + 1]);
     final byYm = {for (final r in rows) r['ym'] as String: r};
     return {
       'trends': monthKeys.map((k) {
@@ -693,10 +723,12 @@ class LocalStore {
       FROM transactions t
       JOIN categories c ON c.id = t.category_id
       WHERE t.type = ?
-        AND substr(t.transaction_date, 1, ?) = ?
+         AND ${ym == null
+            ? ledgerYearSql(ledgerDateSql('t.transaction_date'))
+            : ledgerMonthKeySql(ledgerDateSql('t.transaction_date'))} = ?
       GROUP BY c.id
       ORDER BY "total" DESC
-    ''', [type, ym != null ? 7 : 4, ym ?? '$y']);
+    ''', [type, ym ?? y]);
     final grand = rows.fold<double>(
         0, (acc, r) => acc + (r['total'] as num).toDouble());
     return {
@@ -848,7 +880,8 @@ class LocalStore {
              c.id AS category_id, c.is_system, c.name AS category, t.event_type, t.memo
       FROM transactions t
       LEFT JOIN categories c ON c.id = t.category_id
-      ORDER BY t.transaction_date DESC, t.created_at DESC
+      ORDER BY ${ledgerDayOrderSql(ledgerDateSql('t.transaction_date'))} DESC,
+               t.created_at DESC, t.id ASC
     ''');
     final buf = StringBuffer()
       ..writeln('날짜,마음의방향,금액,함께한사람,분류,경조사,메모');

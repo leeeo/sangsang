@@ -291,12 +291,27 @@ class ReceptionSession {
     );
   }
 
+  static bool _isWholeTransferAmount(num amount) => amount % 1 == 0;
+
+  static String transferConfirmationText(Map<String, dynamic> backup) {
+    final received = (backup['transactions'] as List)
+        .where((row) => row['type'] == 'income');
+    final fractional = received.where(
+      (row) => !_isWholeTransferAmount(row['amount'] as num),
+    ).length;
+    return '파일에 받은 기록이 ${received.length}건 있어요. '
+        '이 축의대에 이미 있는 원본 기록은 건너뛰어요.\n'
+        '${fractional == 0 ? '' : '소수 금액 $fractional건은 반올림하지 않고 가져오지 않아요.\n'}'
+        '이 예식의 사전 송금 명단인지 확인해 주세요. 기존 장부와 프로필은 바뀌지 않아요.';
+  }
+
   int importTransfers(Map<String, dynamic> backup) {
     BackupFormat.validate(backup);
     var added = 0;
     for (final raw in backup['transactions'] as List) {
       final row = raw as Map;
       if (row['type'] != 'income' ||
+          !_isWholeTransferAmount(row['amount'] as num) ||
           entries.any((e) => e.sourceId == row['id'])) {
         continue;
       }
@@ -304,7 +319,7 @@ class ReceptionSession {
         name: (row['counterparty_name'] as String?) ?? '',
         method: ReceptionMethod.transfer,
         sourceId: row['id'] as String,
-        amount: (row['amount'] as num).round(),
+        amount: (row['amount'] as num).toInt(),
         memo: (row['memo'] as String?) ?? '',
       );
       added++;

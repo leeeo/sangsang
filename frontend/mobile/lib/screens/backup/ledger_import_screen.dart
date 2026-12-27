@@ -189,7 +189,13 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
       false;
 
   Future<void> _save(List<ImportRow> rows) async {
-    final confirmation = _snapshot!.confirm(rows, _approvedSimilar);
+    final LedgerConfirmation confirmation;
+    try {
+      confirmation = _snapshot!.confirm(rows, _approvedSimilar);
+    } on LedgerPreviewConflict {
+      await _run(_refreshAfterConflict, '미리보기를 다시 만들지 못했어요.');
+      return;
+    }
     if (confirmation.count == 0) return;
     final confirmed = await _confirm(
       '새 기록 ${confirmation.count}건을 추가할까요?',
@@ -202,11 +208,7 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
       try {
         result = await _store.importLedger(confirmation);
       } on LedgerPreviewConflict {
-        final snapshot = await _store.ledgerSnapshot();
-        if (!mounted) return;
-        _snapshot = snapshot;
-        _connect(_table!, _mapping);
-        setState(() => _error = '장부가 바뀌어 저장하지 않았어요. 새 미리보기를 확인해 주세요.');
+        await _refreshAfterConflict();
         return;
       }
       if (!mounted) return;
@@ -217,6 +219,14 @@ class _LedgerImportScreenState extends State<LedgerImportScreen> {
         _canUndo = result.added > 0 || _canUndo;
       });
     }, '기록을 저장하지 못했어요. 장부에 반영하지 않았으니 다시 시도해 주세요.');
+  }
+
+  Future<void> _refreshAfterConflict() async {
+    final snapshot = await _store.ledgerSnapshot();
+    if (!mounted) return;
+    _snapshot = snapshot;
+    _connect(_table!, _mapping);
+    setState(() => _error = '장부가 바뀌어 저장하지 않았어요. 새 미리보기를 확인해 주세요.');
   }
 
   Future<void> _undo() async {

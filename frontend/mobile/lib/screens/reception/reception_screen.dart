@@ -199,15 +199,10 @@ class _ReceptionScreenState extends State<ReceptionScreen>
       );
     }
     final data = BackupFormat.decode(bytes);
-    final rows = (data['transactions'] as List)
-        .where((e) => (e as Map)['type'] == 'income')
-        .length;
     if (!mounted ||
         !await _confirm(
           '사전 송금 명단 확인',
-          '파일에 받은 기록이 $rows건 있어요. 이 축의대에 이미 있는 원본 기록은 건너뛰고 새 기록만 이체 명단에 추가해요.\n'
-              '선택한 파일이 이번 예식의 사전 송금 명단인지 확인하세요. '
-              '기존 상부상조 장부와 프로필은 바뀌지 않아요.',
+          ReceptionSession.transferConfirmationText(data),
           '명단 불러오기',
         )) {
       return null;
