@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'ledger_date.dart';
+
 abstract final class BackupFormat {
   static const maxBytes = 8 * 1024 * 1024;
   static const maxRows = 20000;
@@ -127,11 +129,20 @@ abstract final class BackupFormat {
           } else if (!entry.value.contains(key)) {
             throw invalid;
           } else {
+            if (key == 'transaction_date' &&
+                (!_date(value) || !hasValidLedgerDay(value as String))) {
+              final detail = value is String && RegExp(r'^[0-9TtZz+.:, \-]{1,64}$').hasMatch(value)
+                  ? ' ($value)' : '';
+              throw FormatException(
+                '백업에 달력에 없는 거래일이 있어요$detail. 날짜를 확인해 주세요. 기록은 가져오지 않았어요.',
+              );
+            }
             final valid = switch (key) {
               'type' => value == 'expense' || value == 'income',
               'is_system' => value is int && value == 0,
               'amount' => value is num && value.isFinite && value > 0,
-              'created_at' || 'transaction_date' => _date(value),
+              'created_at' => _date(value),
+              'transaction_date' => true, // Checked above with a specific error.
               'id' || 'category_id' =>
                 _text(value, 128) && (value as String).isNotEmpty,
               _ => _text(value),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../data/backup_format.dart';
+import '../../data/ledger_date.dart';
 import '../../data/local_store.dart';
 import '../../data/visible_text.dart';
 import '../../models/transaction.dart';
@@ -66,6 +67,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   bool _nameUnknown = false;
   final DateTime _initialDate = DateTime.now();
   late DateTime _date;
+  bool _datePicked = false;
   bool _isSubmitting = false;
   bool _saved = false;
 
@@ -103,6 +105,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     _original = record;
     _type = record?.type ?? widget.initialType;
     _date = record?.transactionDate ?? _initialDate;
+    _datePicked = false;
     _counterpartyCtrl.text =
         record?.counterpartyName ?? widget.initialCounterpartyName ?? '';
     _nameUnknown =
@@ -193,7 +196,12 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       lastDate: _date.isAfter(last) ? _date : last,
       locale: const Locale('ko', 'KR'),
     );
-    if (mounted && picked != null) setState(() => _date = picked);
+    if (mounted && picked != null) {
+      setState(() {
+        _date = picked;
+        _datePicked = true;
+      });
+    }
   }
 
   String? _validatePerson(String? value) {
@@ -267,8 +275,10 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       final sameDay = originalDay != null &&
           (_date.year, _date.month, _date.day) ==
               (originalDay.year, originalDay.month, originalDay.day);
-      final date = (sameDay ? record?.storedTransactionDate : null) ??
-          DateFormat('yyyy-MM-dd').format(_date);
+      final storedDate = record?.storedTransactionDate;
+      final keepStoredDate = sameDay && storedDate != null &&
+          (!_datePicked || hasValidLedgerDay(storedDate));
+      final date = keepStoredDate ? storedDate : DateFormat('yyyy-MM-dd').format(_date);
       final name = _counterpartyCtrl.text.trim();
       final memo = _memoCtrl.text.trim();
       saved = record == null

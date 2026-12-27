@@ -752,7 +752,19 @@ class LocalStore {
   /// 전체 로컬 데이터를 JSON 직렬화 가능한 Map으로 내보낸다 (백업용).
   /// 사용자 정의 카테고리만 포함(시스템 15종은 DB 생성 시 자동 시드됨).
   Future<Map<String, dynamic>> exportBackup() async =>
-      (await _database).transaction(_exportBackup);
+      (await _database).transaction((txn) async {
+        final data = await _exportBackup(txn);
+        final rows = data['transactions'] as List<Map<String, Object?>>;
+        data['transactions'] = [
+          for (final row in rows)
+            if (row['transaction_date'] case final String date
+                when !hasValidLedgerDay(date))
+              {...row, 'transaction_date': ledgerDateText(date)}
+            else
+              row,
+        ];
+        return data;
+      });
 
   Future<Map<String, dynamic>> _exportBackup(DatabaseExecutor db) async {
     return {
