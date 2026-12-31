@@ -42,7 +42,7 @@
     <div class="container legal-page">
       <div class="legal-header">
         <h1>개인정보처리방침 · Privacy Policy</h1>
-        <p class="legal-header__meta">시행일·최종 수정일 / Effective and last updated: 2026-12-17</p>
+        <p class="legal-header__meta">시행일 / Effective: 2026-12-17 · 최종 수정일 / Last updated: 2027-01-01</p>
       </div>
 
       <nav class="toc" aria-label="목차">
@@ -86,6 +86,7 @@
             <li><strong>축의대·하객 기록</strong>: 축의대 접수 내역(이름, 금액, 식권 수, 메모, 대신 전달한 사람), 웹의 하객 명단·회신, 작성 중인 청첩장 초안</li>
           </ul>
           <p>이용자가 백업을 내보내면 장부가 JSON 파일에 포함됩니다. 이용자가 선택한 저장 위치나 공유 대상이 이 사본을 받을 수 있습니다. 웹의 백업 QR에도 복원 가능한 장부가 들어 있으므로 공개하거나 신뢰하지 않는 사람과 공유하지 마세요.</p>
+          <p>주고받은 기록이나 축의대 기록을 엑셀에서 열 수 있는 CSV로 내보낼 수도 있습니다. JSON·CSV 파일은 앱에서 별도로 암호화하지 않습니다. 사본을 지우려면 저장한 위치에서 삭제하고, 받은 사람이 있다면 그 사람에게도 삭제를 요청해야 합니다.</p>
           <p>Android 앱은 이용자가 백업 QR 스캔을 선택한 경우 카메라 권한을 요청하고 Google ML Kit로 QR을 읽습니다. 카메라 영상과 읽어 낸 QR 내용은 기기에서 처리되며 Google 서버로 전송되지 않습니다. ML Kit는 진단과 사용 분석을 위해 앱 버전·패키지명, 기기 유형·운영체제 정보, 앱 설치 단위 식별자, 응답 시간·오류·기능 사용 이벤트 등의 정보를 Google에 보냅니다. 자세한 내용은 <a href="https://developers.google.com/ml-kit/terms">Google ML Kit 개인정보 보호 안내</a>를 확인하세요.</p>
           <p>ML Kit 진단 전송은 HTTPS로 암호화되며 광고에 사용되지 않습니다. 진단 정보에는 스캔 설정(이미지 형식·해상도 등)과 입출력 크기도 포함될 수 있지만 카메라 영상이나 QR 내용은 포함되지 않습니다. <a href="https://developers.google.com/ml-kit/android-data-disclosure">Google의 Android ML Kit 데이터 공개 안내</a>를 확인하세요.</p>
 
@@ -131,21 +132,21 @@
 
           <h2 id="kr-5">5. 광고 식별자 및 위치정보</h2>
           <ul>
-            <li><strong>광고 식별자</strong>: Android의 광고 ID(AAID)와 같은 기기 식별자가 맞춤형/일반 광고 제공을 위해 사용될 수 있습니다.</li>
+            <li><strong>기기 및 기타 식별자</strong>: Android 광고 ID(AAID), 앱 세트 ID, 해당하는 경우 기기에 로그인된 계정과 관련된 기타 식별자가 처리될 수 있습니다. 이는 상부상조 계정을 만들거나 장부의 이름을 전송한다는 뜻이 아닙니다.</li>
             <li><strong>대략적 위치정보</strong>: IP 주소 기반의 국가/지역 단위 위치정보가 광고 적합성 판단에 사용될 수 있으며, 정밀 GPS 위치는 수집하지 않습니다.</li>
-            <li><strong>앱 상호작용 데이터</strong>: 광고 노출·클릭 등 광고 성과 측정을 위한 데이터가 수집될 수 있습니다.</li>
-            <li><strong>오류 및 진단 정보</strong>: 충돌 로그, 앱 시작 시간과 응답 지연 등 앱과 광고 SDK의 성능 정보가 수집될 수 있습니다.</li>
+            <li><strong>앱 상호작용 데이터</strong>: 앱 실행, 화면 누르기, 광고 노출·클릭 및 동영상 보기와 같은 사용 정보가 수집될 수 있습니다.</li>
+            <li><strong>오류 및 진단 정보</strong>: 충돌 로그, 앱 시작 시간, 멈춤이나 응답 지연, 에너지 사용량과 같은 성능 정보가 수집될 수 있습니다.</li>
           </ul>
 
           <h2 id="kr-6">6. 유럽 사용자(GDPR/EEA) 동의</h2>
-          <p>유럽경제지역(EEA), 영국, 스위스 이용자에게는 <strong>Google 사용자 메시지 플랫폼(UMP)</strong>을 통한 동의 화면이 표시됩니다. 이용자는 개인 맞춤형 광고 수신 여부를 선택할 수 있으며, 언제든지 동의를 변경·철회할 수 있습니다.</p>
+          <p>Android 앱은 시작할 때 <strong>Google 사용자 메시지 플랫폼(UMP)</strong>으로 광고 동의 상태를 확인합니다. 유럽경제지역(EEA), 영국, 스위스 등에서 Google 설정에 따라 필요한 경우 동의 화면이 표시됩니다. 광고 동의 선택과 상태는 기기에 저장되고 광고 요청에 포함되어 Google에 전달될 수 있습니다. 앱 설정에 광고 개인정보 보호 옵션이 표시되면 그곳에서 선택을 변경하거나 철회할 수 있습니다.</p>
 
           <h2 id="kr-7">7. 아동의 개인정보</h2>
           <p>본 앱은 <strong>만 14세 미만 아동을 대상으로 하지 않습니다.</strong> 운영자는 만 14세 미만 아동으로부터 고의로 개인정보를 수집하지 않으며, 이러한 사실을 인지하는 즉시 필요한 조치를 취합니다.</p>
 
           <h2 id="kr-8">8. 데이터 삭제 및 이용자 권리</h2>
-          <p>이용자는 앱에서 장부 기록을 삭제할 수 있습니다. 기록을 고치는 기능은 없으므로, 잘못 적은 기록은 삭제한 뒤 다시 남겨 주세요. 앱을 삭제하면 앱 내부에 저장된 기록이 삭제되지만, 별도로 내보낸 백업 파일은 남습니다. 맞춤 광고를 끄거나 광고 ID를 재설정·삭제하려면 Android의 설정 → Google → 모든 서비스 → 광고를 확인하세요. 맞춤 광고를 꺼도 일반 광고는 표시될 수 있으며, 이 설정은 Google이 이미 처리한 데이터를 앱에서 삭제해 달라는 요청과는 다릅니다.</p>
-          <p>개인정보의 열람, 정정, 삭제, 처리정지는 hello@leeeo.app으로 요청할 수 있습니다.</p>
+          <p>이용자는 앱에서 장부 기록을 삭제할 수 있습니다. 잘못 적은 기록은 기록 상세에서 이름, 금액, 날짜와 메모 등을 고칠 수 있습니다. 앱을 삭제하거나 웹 앱의 브라우저 사이트 데이터를 지우면 그 안에 저장된 기록이 삭제되지만, 별도로 내보낸 백업 파일은 남습니다. 맞춤 광고를 끄거나 광고 ID를 재설정·삭제하려면 Android의 설정 → Google → 모든 서비스 → 광고를 확인하세요. 맞춤 광고를 꺼도 일반 광고는 표시될 수 있으며, 이 설정은 Google이 이미 처리한 데이터를 앱에서 삭제해 달라는 요청과는 다릅니다.</p>
+          <p>운영자가 보관하는 개인정보의 열람, 정정, 삭제, 처리정지는 hello@leeeo.app으로 요청할 수 있습니다. 운영자는 기기에만 있는 장부나 Google SDK가 Google에 보낸 데이터를 대신 삭제할 수 없습니다.</p>
 
           <h2 id="kr-9">9. 문의처</h2>
           <p>개인정보 보호 담당: leeeo 운영자, <strong>hello@leeeo.app</strong></p>
@@ -154,7 +155,8 @@
           <p>본 개인정보처리방침은 법령, 서비스 정책 또는 광고 파트너 정책 변경에 따라 수정될 수 있습니다. 중요한 변경 사항이 있을 경우 본 페이지 상단의 "최종 수정일"을 갱신하여 고지합니다.</p>
           <p>변경 이력</p>
           <ul>
-            <li>2026-12-17: 감사 카드, 경조사 알림, 엑셀·CSV 가져오기, 백업(1.1.7부터 Google 자동 백업에서 장부 제외) 안내를 추가하고, 기록 수정에 관한 문구를 바로잡았습니다.</li>
+            <li>2027-01-01: 기록 수정 안내를 바로잡고, 내보낸 사본과 데이터 삭제, 광고 SDK와 광고 동의 상태 처리에 관한 설명을 보완했습니다.</li>
+            <li>2026-12-17: 감사 카드, 경조사 알림, 엑셀·CSV 가져오기, 백업(1.1.7부터 Google 자동 백업에서 장부 제외) 안내를 추가했습니다.</li>
             <li>2026-12-17: 웹 접속 기록과 외부 서비스(Google, 카카오), 축의대 기록의 백업 범위 안내를 추가했습니다.</li>
           </ul>
         </div>
@@ -179,6 +181,7 @@
             <li><strong>Reception desk and guest data</strong>: reception entries (name, amount, meal tickets, memo, the person who delivered), the web guest list and replies, and the invitation draft</li>
           </ul>
           <p>When you export a backup, the JSON file contains your ledger. The storage provider or recipient you choose can receive that copy. A backup QR shown on the website also contains a recoverable copy of your ledger. Do not post it publicly or share it with people you do not trust.</p>
+          <p>You can also export gift-money or reception desk records as a CSV file that opens in Excel. The app does not separately encrypt JSON or CSV exports. Delete copies from wherever you saved them, and ask anyone who received a copy to delete it as well.</p>
           <p>On Android, the App requests camera access when you choose to scan a backup QR and uses Google ML Kit to read it. Camera frames and decoded QR contents are processed on the device and are not sent to Google servers. ML Kit sends Google data such as the app version and package name, device model and operating system, an app-installation identifier, latency, errors and feature usage events for diagnostics and usage analytics. See <a href="https://developers.google.com/ml-kit/terms">Google ML Kit's privacy information</a> for details.</p>
           <p>ML Kit diagnostics are encrypted in transit over HTTPS and are not used for advertising. Diagnostics can include scan settings such as image format and resolution, and input and output sizes, but not camera frames or decoded QR contents. See <a href="https://developers.google.com/ml-kit/android-data-disclosure">Google's Android ML Kit data disclosure</a>.</p>
 
@@ -224,21 +227,21 @@
 
           <h2>5. Advertising Identifiers and Location Data</h2>
           <ul>
-            <li><strong>Advertising identifiers</strong> such as the Android Advertising ID (AAID) may be used for personalized or non-personalized ad delivery.</li>
+            <li><strong>Device and other identifiers</strong> may include the Android Advertising ID (AAID), app set ID, and, where applicable, other identifiers related to accounts signed in on the device. This does not create a Sangbu-Sangjo account or send names from your ledger.</li>
             <li><strong>Approximate location</strong> derived from your IP address may be used to determine ad relevance; we do not collect precise GPS location.</li>
-            <li><strong>App interaction data</strong> such as ad impressions and clicks may be collected for ad performance measurement.</li>
-            <li><strong>Crash and diagnostic information</strong> may include crash logs, launch time, and responsiveness for the App and the ad SDK.</li>
+            <li><strong>App interaction data</strong> may include app launches, taps, ad impressions and clicks, and video views.</li>
+            <li><strong>Crash and diagnostic information</strong> may include crash logs, launch time, hangs or delays, and energy use.</li>
           </ul>
 
           <h2>6. GDPR / EEA Consent</h2>
-          <p>Users in the European Economic Area (EEA), the United Kingdom, and Switzerland are presented with a consent form powered by <strong>Google's User Messaging Platform (UMP)</strong>. You may choose whether to receive personalized advertising, and you may change or withdraw your consent at any time.</p>
+          <p>The Android app uses <strong>Google's User Messaging Platform (UMP)</strong> to check ad consent status at startup. In the European Economic Area (EEA), the United Kingdom, Switzerland, and other applicable regions, a form appears when required by Google's settings. Ad consent choices and status may be stored on your device and sent to Google with ad requests. If ad privacy options appear in the app's Settings, you can change or withdraw your choices there.</p>
 
           <h2>7. Children's Privacy</h2>
           <p>The App is <strong>not directed at children under the age of 14</strong> (per the age threshold under Korean law). The Operator does not knowingly collect personal information from children under 14. If we learn that we have, we will take the necessary action.</p>
 
           <h2>8. Data Deletion and Your Rights</h2>
-          <p>You can delete ledger records in the App. There is no function to edit a record, so to correct one, delete it and add it again. Uninstalling removes records stored inside the App, but does not remove backup files you exported separately. To turn off ad personalization or reset or delete the advertising ID, see Android Settings → Google → All services → Ads. Turning off personalization does not necessarily remove ads, and it does not request deletion of data already processed by Google.</p>
-          <p>You can ask us to access, correct, delete or stop processing your personal information at hello@leeeo.app.</p>
+          <p>You can delete ledger records in the App. To correct a record, open its details and edit the name, amount, date, or memo. Uninstalling the app or clearing the web app's browser site data removes records stored there, but does not remove backup files you exported separately. To turn off ad personalization or reset or delete the advertising ID, see Android Settings → Google → All services → Ads. Turning off personalization does not necessarily remove ads, and it does not request deletion of data already processed by Google.</p>
+          <p>For personal information the Operator holds, you can request access, correction, deletion, or restriction of processing at hello@leeeo.app. The Operator cannot delete a ledger that is stored only on your device or data that Google's SDKs have sent to Google on your behalf.</p>
 
           <h2>9. Contact</h2>
           <p>Privacy contact: the leeeo operator, <strong>hello@leeeo.app</strong></p>
@@ -247,7 +250,8 @@
           <p>This Privacy Policy may be updated to reflect changes in law, our services, or our advertising partners' policies. Material changes will be reflected by updating the "Last updated" date at the top of this page.</p>
           <p>Change history</p>
           <ul>
-            <li>2026-12-17: Added thank-you cards, occasion reminders, Excel/CSV import, and backup (the ledger is left out of Google automatic backup from 1.1.7), and corrected the statement about editing records.</li>
+            <li>2027-01-01: Corrected the record-editing instructions and clarified exported copies, data deletion, and how the ads SDK and consent status are handled.</li>
+            <li>2026-12-17: Added thank-you cards, occasion reminders, Excel/CSV import, and backup (the ledger is left out of Google automatic backup from 1.1.7).</li>
             <li>2026-12-17: Added web access records, outside services (Google, Kakao), and what backup does not include for reception desk records.</li>
           </ul>
         </div>
